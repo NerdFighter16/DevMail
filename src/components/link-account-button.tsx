@@ -1,16 +1,16 @@
 "use client";
 import React from 'react';
 import { Button } from './ui/button';
-import { getAurinkoAuthorizationUrl } from '@/lib/aurinko';
-
 const LinkAccountButton = () => {
     return (
         <Button
             onClick={async () => {
-                const authUrl = await getAurinkoAuthorizationUrl('Google');
-                window.location.href = authUrl;
+                const authUrl = await fetch('/api/gmail-auth-url').then(res => res.json());
+                if (authUrl.url) {
+                    window.location.href = authUrl.url;
+                }
             }}>
-            Link Account
+            Link Gmail Account
         </Button>
     )
 }

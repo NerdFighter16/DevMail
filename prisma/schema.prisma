@@ -23,9 +23,11 @@ model Account {
     id     String @id @default(cuid())
     userId String
 
-    access_token String @unique
-    emailAdress  String
-    name         String
+    access_token  String  @unique
+    refresh_token String?
+    token_expiry  DateTime?
+    emailAdress   String
+    name          String
 
     nextDeltaToken String?
     oramaIndex     Json?

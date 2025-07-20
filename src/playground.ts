@@ -11,26 +11,13 @@
 // console.log("done");
 
 // ......................................................
-// import Account from "./lib/accounts";
-
-// let account = new Account("oolm5i6541hR9YTiwrWS35LpPbAd8oCEjXDbaXDWBbY");
-
-// await account.syncEmails();
-
-
 //##########################################################
-import Account from "./lib/accounts";
 import { OramaManager } from "./lib/orama";
 
 // Replace with a valid accountId from your DB
-// const accessToken = "YdvW1rFCIEvYJ26XSUPK73vqC3OZrEZrG4L_NEb4lqw";
 const oramaAccountId = "130137"; // Make sure this matches your Orama index/account
 
 async function main() {
-    // let account = new Account(accessToken);
-
-    // // Sync emails (optional, if you want to ensure data is present)
-    // await account.syncEmails();
 
     // Initialize OramaManager
     const oramaManager = new OramaManager(oramaAccountId);
