@@ -1,0 +1,28 @@
+// src/app/mail/MailWrapper.tsx
+'use client'
+import { UserButton } from '@clerk/nextjs'
+import dynamic from 'next/dynamic'
+import ComposeButton from './compose-button'
+
+const Mail = dynamic(() => import('./mail'), { ssr: false })
+import { ThemeToggle } from '@/components/theme-toggle'
+export default function MailWrapper() {
+    return (
+        <>
+            <div className="absolute bottom-4 left-4 ">
+                <div className="flex items-center gap-2">
+                    <UserButton />
+                    <ThemeToggle />
+                    <ComposeButton />
+                </div>
+
+            </div >
+            <Mail
+                defaultLayout={[20, 32, 48]}
+                defaultCollapsed={false}
+                navCollapsedSize={4}
+            />
+        </>
+
+    )
+}
