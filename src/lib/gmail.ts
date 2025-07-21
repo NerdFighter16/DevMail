@@ -1,4 +1,4 @@
-'use server';
+// 'use server';
 "use server";
 
 import { auth } from '@clerk/nextjs/server';
@@ -25,7 +25,7 @@ export const getGmailAuthUrl = async () => {
         'https://www.googleapis.com/auth/userinfo.email',
         'https://www.googleapis.com/auth/userinfo.profile'
     ];
-
+    console.log(userId)
     return oauth2Client.generateAuthUrl({
         access_type: 'offline',
         scope: scopes,

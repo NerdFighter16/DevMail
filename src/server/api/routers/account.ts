@@ -164,32 +164,89 @@ export const accountRouter = createTRPCRouter({
             throw new Error("Thread not found or empty");
         }
 
+        const mapPrismaEmailAddressToEmailAddress = (prismaEmail: { name: string | null; address: string; raw: string | null; id: string; accountId: string; }) => {
+            return {
+                name: prismaEmail.name,
+                address: prismaEmail.address,
+                raw: prismaEmail.raw,
+            };
+        };
+
         const lastExternalEmail = thread.emails
             .reverse()
-            .find(email => email.from.id !== account.id);
+            .find(email => email.from.address !== account.emailAdress);
 
         if (!lastExternalEmail) {
             throw new Error("No external email found in thread");
         }
 
         const allRecipients = new Set([
-            ...thread.emails.flatMap(e => [e.from, ...e.to, ...e.cc]),
+            ...thread.emails.flatMap(e => [
+                mapPrismaEmailAddressToEmailAddress(e.from),
+                ...e.to.map(mapPrismaEmailAddressToEmailAddress),
+                ...e.cc.map(mapPrismaEmailAddressToEmailAddress),
+            ]),
         ]);
 
         if (input.replyType === 'reply') {
             return {
-                to: [lastExternalEmail.from],
+                to: [mapPrismaEmailAddressToEmailAddress(lastExternalEmail.from)],
                 cc: [],
                 from: { name: account.name, address: account.emailAdress },
                 subject: `${lastExternalEmail.subject}`,
+                inReplyTo: lastExternalEmail.internetMessageId,
+            };
+        } else if (input.replyType === 'replyAll') {
+            const toRecipients = Array.from(allRecipients).filter(r => r.address !== account.emailAdress && r.address !== lastExternalEmail.from.address);
+            const ccRecipients = thread.emails.flatMap(e => e.cc.map(mapPrismaEmailAddressToEmailAddress));
+
+            return {
+                to: [mapPrismaEmailAddressToEmailAddress(lastExternalEmail.from), ...toRecipients],
+                cc: ccRecipients,
+                from: { name: account.name, address: account.emailAdress },
+                subject: `${lastExternalEmail.subject}`,
+                inReplyTo: lastExternalEmail.internetMessageId,
             };
         }
 
         return {
-            to: [lastExternalEmail.from, ...lastExternalEmail.to],
-            cc: lastExternalEmail.cc,
+            to: [
+                mapPrismaEmailAddressToEmailAddress(lastExternalEmail.from),
+                ...lastExternalEmail.to.map(mapPrismaEmailAddressToEmailAddress),
+            ],
+            cc: lastExternalEmail.cc.map(mapPrismaEmailAddressToEmailAddress),
             from: { name: account.name, address: account.emailAdress },
             subject: `${lastExternalEmail.subject}`,
+            inReplyTo: lastExternalEmail.internetMessageId,
         };
     }),
+
+    sendEmail: privateProcedure.input(z.object({
+        accountId: z.string(),
+        from: emailAddressSchema,
+        to: z.array(emailAddressSchema),
+        cc: z.array(emailAddressSchema).optional(),
+        replyTo: z.array(emailAddressSchema).optional(),
+        bcc: z.array(emailAddressSchema).optional(),
+        subject: z.string().optional(),
+        body: z.string().optional(),
+        threadId: z.string().optional(),
+        inReplyTo: z.string().optional(),
+    })).mutation(async ({ ctx, input }) => {
+        const account = await authoriseAccountAccess(input.accountId, ctx.auth.userId)
+        if (!account.access_token || !account.refresh_token) {
+            throw new Error("Missing access or refresh token");
+        }
+        const gmailAccount = new GmailAccount(account.access_token, account.refresh_token)
+        await gmailAccount.sendEmail({
+            to: input.to,
+            from: { name: account.name, address: account.emailAdress },
+            cc: input.cc,
+            bcc: input.bcc,
+            subject: input.subject ?? '',
+            body: input.body ?? '',
+            threadId: input.threadId,
+        })
+    }),
+
 });

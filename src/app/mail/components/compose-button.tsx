@@ -59,7 +59,7 @@ const ComposeButton = () => {
             from: { name: account?.name ?? 'Me', address: account?.emailAdress ?? 'me@example.com' },
             to: toValues.map(to => ({ name: to.value, address: to.value })),
             cc: ccValues.map(cc => ({ name: cc.value, address: cc.value })),
-            replyTo: { name: account?.name ?? 'Me', address: account?.emailAdress ?? 'me@example.com' },
+            replyTo: [{ name: account?.name ?? 'Me', address: account?.emailAdress ?? 'me@example.com' }],
             inReplyTo: undefined,
         }, {
             onSuccess: () => {

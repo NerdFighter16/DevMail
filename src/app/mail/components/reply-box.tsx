@@ -46,6 +46,8 @@ const Component = ({ replyDetails }: { replyDetails: NonNullable<RouterOutputs['
 
     }, [replyDetails, threadId])
 
+    console.log(replyDetails)
+
     const sendEmail = api.account.sendEmail.useMutation();
     const handleSend = async (value: string) => {
         if (!replyDetails) return;
@@ -57,8 +59,8 @@ const Component = ({ replyDetails }: { replyDetails: NonNullable<RouterOutputs['
             from: replyDetails.from,
             to: replyDetails.to.map(to => ({ name: to.name ?? to.address, address: to.address })),
             cc: replyDetails.cc.map(cc => ({ name: cc.name ?? cc.address, address: cc.address })),
-            replyTo: replyDetails.from,
-            inReplyTo: replyDetails.id,
+            replyTo: [replyDetails.from],
+            inReplyTo: replyDetails.inReplyTo
         }, {
             onSuccess: () => {
                 toast.success("Email sent")

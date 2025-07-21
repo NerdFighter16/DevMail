@@ -23,7 +23,7 @@ model Account {
     id     String @id @default(cuid())
     userId String
 
-    access_token  String  @unique
+    access_token  String    @unique
     refresh_token String?
     token_expiry  DateTime?
     emailAdress   String
