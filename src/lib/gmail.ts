@@ -34,10 +34,12 @@ export const getGmailAuthUrl = async () => {
     });
 };
 
+
 export const handleGmailCallback = async (code: string, state: string) => {
     const { tokens } = await oauth2Client.getToken(code);
     oauth2Client.setCredentials(tokens);
 
+    // console.log(tokens)
     // Get user info
     const oauth2 = google.oauth2({ version: 'v2', auth: oauth2Client });
     const userInfo = await oauth2.userinfo.get();
@@ -57,17 +59,40 @@ export const handleGmailCallback = async (code: string, state: string) => {
         });
     }
 
-    // Store tokens in database
-    const account = await db.account.create({
-        data: {
+    // Check if an account with this email already exists for this user
+    const existingAccount = await db.account.findFirst({
+        where: {
             userId: state,
-            access_token: tokens.access_token!,
-            refresh_token: tokens.refresh_token!,
-            emailAdress: userInfo.data.email!,
-            name: userInfo.data.name!,
-            token_expiry: tokens.expiry_date ? new Date(tokens.expiry_date) : null
+            emailAdress: userInfo.data.email!
         }
     });
+
+    let account;
+    if (existingAccount) {
+        // Update the existing account with new tokens
+        account = await db.account.update({
+            where: { id: existingAccount.id },
+            data: {
+                access_token: tokens.access_token!,
+                refresh_token: tokens.refresh_token!, // Update refresh token if provided
+                token_expiry: tokens.expiry_date ? new Date(tokens.expiry_date) : null
+            }
+        });
+        console.log('Updated existing account with new tokens');
+    } else {
+        // Create a new account if none exists
+        account = await db.account.create({
+            data: {
+                userId: state,
+                access_token: tokens.access_token!,
+                refresh_token: tokens.refresh_token!,
+                emailAdress: userInfo.data.email!,
+                name: userInfo.data.name!,
+                token_expiry: tokens.expiry_date ? new Date(tokens.expiry_date) : null
+            }
+        });
+        console.log('Created new account');
+    }
 
     return account;
 };
