@@ -13,13 +13,18 @@ export const GET = async (req: NextRequest) => {
             return NextResponse.json({ error: 'Missing required parameters' }, { status: 400 });
         }
 
+        //i want to log that this route was visited 
+        // console.log('Gmail callback visited')
+        // console.log(code)
+        // console.log(state)
+
         const account = await handleGmailCallback(code, state);
 
         // Trigger initial sync in the background
         waitUntil(
-            axios.post(`${process.env.NEXT_PUBLIC_URL}/api/initial-sync`, { 
-                accountId: account.id, 
-                userId: state 
+            axios.post(`${process.env.NEXT_PUBLIC_URL}/api/initial-sync`, {
+                accountId: account.id,
+                userId: state
             }).catch(console.error)
         );
 

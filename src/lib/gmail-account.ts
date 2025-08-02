@@ -24,6 +24,46 @@ class GmailAccount {
             refresh_token: this.refreshToken
         });
 
+        // Set up token refresh handler
+        oauth2Client.on('tokens', async (tokens) => {
+            if (tokens.refresh_token) {
+                // Store the new refresh token
+                this.refreshToken = tokens.refresh_token;
+
+                // Update the token in the database
+                try {
+                    await db.account.update({
+                        where: { access_token: this.token },
+                        data: {
+                            access_token: tokens.access_token ?? undefined,
+                            refresh_token: tokens.refresh_token,
+                            token_expiry: tokens.expiry_date ? new Date(tokens.expiry_date) : null
+                        }
+                    });
+
+                    // Update the current token
+                    this.token = tokens.access_token ?? this.token;
+                } catch (error) {
+                    console.error('Failed to update tokens in database:', error);
+                }
+            } else if (tokens.access_token) {
+                // Only access token was refreshed
+                this.token = tokens.access_token;
+
+                try {
+                    await db.account.update({
+                        where: { access_token: this.token },
+                        data: {
+                            access_token: tokens.access_token,
+                            token_expiry: tokens.expiry_date ? new Date(tokens.expiry_date) : null
+                        }
+                    });
+                } catch (error) {
+                    console.error('Failed to update access token in database:', error);
+                }
+            }
+        });
+
         return google.gmail({ version: 'v1', auth: oauth2Client });
     }
 
@@ -51,62 +91,79 @@ class GmailAccount {
         if (!account) throw new Error("Invalid token");
 
         const gmail = this.getGmailClient();
-        const response = await gmail.users.messages.list({
-            userId: 'me',
-            maxResults: 100,
-            q: 'newer_than:3d'
-        });
-
-        const messages = response.data.messages || [];
-        const allEmails: EmailMessage[] = [];
-
-        for (const message of messages) {
-            const email = await gmail.users.messages.get({
-                userId: 'me',
-                id: message.id!,
-                format: 'full'
-            });
-
-            const headers = email.data.payload?.headers || [];
-            const getHeader = (name: string) => headers.find(h => h.name === name)?.value || '';
-
-            const date = new Date(getHeader('Date'));
-            const emailMessage: EmailMessage = {
-                id: email.data.id!,
-                threadId: email.data.threadId!,
-                createdTime: date.toISOString(),
-                lastModifiedTime: date.toISOString(),
-                sentAt: date.toISOString(),
-                receivedAt: date.toISOString(),
-                internetMessageId: getHeader('Message-ID'),
-                subject: getHeader('Subject'),
-                sysLabels: this.mapGmailLabels(email.data.labelIds || []),
-                keywords: [],
-                sysClassifications: [],
-                sensitivity: 'normal',
-                from: this.parseEmailAddress(getHeader('From')),
-                to: this.parseEmailAddresses(getHeader('To')),
-                cc: this.parseEmailAddresses(getHeader('Cc')),
-                bcc: this.parseEmailAddresses(getHeader('Bcc')),
-                replyTo: this.parseEmailAddresses(getHeader('Reply-To')),
-                hasAttachments: email.data.payload?.parts?.some(p => p.filename && p.filename.length > 0) || false,
-                body: this.getEmailBody(email.data),
-                bodySnippet: email.data.snippet || '',
-                attachments: this.getAttachments(email.data.payload?.parts || []),
-                inReplyTo: getHeader('In-Reply-To'),
-                references: getHeader('References'),
-                internetHeaders: headers.map(h => ({ name: h.name || '', value: h.value || '' })),
-                nativeProperties: {},
-                omitted: []
-            };
-
-            allEmails.push(emailMessage);
-        }
-
+        
         try {
-            await syncEmailsToDatabase(allEmails, account.id);
-        } catch (error) {
-            console.error('Error syncing emails to database:', error);
+            const response = await gmail.users.messages.list({
+                userId: 'me',
+                maxResults: 100,
+                q: 'newer_than:3d'
+            });
+    
+            const messages = response.data.messages || [];
+            const allEmails: EmailMessage[] = [];
+    
+            for (const message of messages) {
+                try {
+                    const email = await gmail.users.messages.get({
+                        userId: 'me',
+                        id: message.id!,
+                        format: 'full'
+                    });
+                    
+                    const headers = email.data.payload?.headers || [];
+                    const getHeader = (name: string) => headers.find(h => h.name === name)?.value || '';
+    
+                    const date = new Date(getHeader('Date'));
+                    const emailMessage: EmailMessage = {
+                        id: email.data.id!,
+                        threadId: email.data.threadId!,
+                        createdTime: date.toISOString(),
+                        lastModifiedTime: date.toISOString(),
+                        sentAt: date.toISOString(),
+                        receivedAt: date.toISOString(),
+                        internetMessageId: getHeader('Message-ID'),
+                        subject: getHeader('Subject'),
+                        sysLabels: this.mapGmailLabels(email.data.labelIds || []),
+                        keywords: [],
+                        sysClassifications: [],
+                        sensitivity: 'normal',
+                        from: this.parseEmailAddress(getHeader('From')),
+                        to: this.parseEmailAddresses(getHeader('To')),
+                        cc: this.parseEmailAddresses(getHeader('Cc')),
+                        bcc: this.parseEmailAddresses(getHeader('Bcc')),
+                        replyTo: this.parseEmailAddresses(getHeader('Reply-To')),
+                        hasAttachments: email.data.payload?.parts?.some(p => p.filename && p.filename.length > 0) || false,
+                        body: this.getEmailBody(email.data),
+                        bodySnippet: email.data.snippet || '',
+                        attachments: this.getAttachments(email.data.payload?.parts || []),
+                        inReplyTo: getHeader('In-Reply-To'),
+                        references: getHeader('References'),
+                        internetHeaders: headers.map(h => ({ name: h.name || '', value: h.value || '' })),
+                        nativeProperties: {},
+                        omitted: []
+                    };
+    
+                    allEmails.push(emailMessage);
+                } catch (error: any) {
+                    console.error(`Error fetching message ${message.id}:`, error);
+                    // Skip this message and continue with others
+                    continue;
+                }
+            }
+    
+            try {
+                await syncEmailsToDatabase(allEmails, account.id);
+            } catch (error) {
+                console.error('Error syncing emails to database:', error);
+            }
+        } catch (error: any) {
+            // Check specifically for invalid_grant errors
+            if (error.message?.includes('invalid_grant')) {
+                console.error('OAuth token error - invalid_grant. User may need to re-authenticate.');
+                throw new Error('Authentication expired. Please reconnect your Gmail account.');
+            }
+            console.error('Error syncing emails:', error);
+            throw error;
         }
     }
 
@@ -170,65 +227,68 @@ class GmailAccount {
         return attachments;
     }
 
-    async sendEmail({
-        from,
-        subject,
-        body,
-        to,
-        cc,
-        bcc,
-        replyTo,
-        threadId,
-        inReplyTo
-    }: {
-        from: EmailAddress;
-        subject: string;
-        body: string;
+    async sendEmail({ to, from, cc, bcc, subject, body, threadId, inReplyTo, replyTo }: {
         to: EmailAddress[];
+        from: EmailAddress;
         cc?: EmailAddress[];
         bcc?: EmailAddress[];
         replyTo?: EmailAddress[];
+        subject: string;
+        body: string;
         threadId?: string;
         inReplyTo?: string;
     }) {
-        const gmail = this.getGmailClient();
+        try {
+            const gmail = this.getGmailClient();
 
-        const createEmail = () => {
-            const emailLines = [];
-            
-            emailLines.push(`From: ${from.name ? `${from.name} <${from.address}>` : from.address}`);
-            emailLines.push(`To: ${to.map(t => t.name ? `${t.name} <${t.address}>` : t.address).join(', ')}`);
-            if (cc?.length) {
-                emailLines.push(`Cc: ${cc.map(c => c.name ? `${c.name} <${c.address}>` : c.address).join(', ')}`);
-            }
-            if (bcc?.length) {
-                emailLines.push(`Bcc: ${bcc.map(b => b.name ? `${b.name} <${b.address}>` : b.address).join(', ')}`);
-            }
-            if (replyTo?.length) {
-                emailLines.push(`Reply-To: ${replyTo.map(r => r.name ? `${r.name} <${r.address}>` : r.address).join(', ')}`);
-            }
-            if (inReplyTo) {
-                emailLines.push(`In-Reply-To: ${inReplyTo}`);
-                emailLines.push(`References: ${inReplyTo}`);
-            }
-            emailLines.push(`Subject: ${subject}`);
-            emailLines.push('MIME-Version: 1.0');
-            emailLines.push('Content-Type: text/html; charset=utf-8');
-            emailLines.push('');
-            emailLines.push(body);
+            const createEmail = () => {
+                const emailLines: string[] = [];
+                emailLines.push(`From: ${from.name ? `${from.name} <${from.address}>` : from.address}`);
+                emailLines.push(`To: ${to.map(t => t.name ? `${t.name} <${t.address}>` : t.address).join(', ')}`);
+                if (cc?.length) {
+                    emailLines.push(`Cc: ${cc.map(c => c.name ? `${c.name} <${c.address}>` : c.address).join(', ')}`);
+                }
+                if (bcc?.length) {
+                    emailLines.push(`Bcc: ${bcc.map(b => b.name ? `${b.name} <${b.address}>` : b.address).join(', ')}`);
+                }
+                if (replyTo?.length) {
+                    emailLines.push(`Reply-To: ${replyTo.map(r => r.name ? `${r.name} <${r.address}>` : r.address).join(', ')}`);
+                }
+                if (inReplyTo) {
+                    emailLines.push(`In-Reply-To: ${inReplyTo}`);
+                    emailLines.push(`References: ${inReplyTo}`);
+                }
+                emailLines.push(`Subject: ${subject}`);
+                emailLines.push('MIME-Version: 1.0');
+                emailLines.push('Content-Type: text/html; charset=utf-8');
+                emailLines.push('');
+                emailLines.push(body);
 
-            return Buffer.from(emailLines.join('\r\n')).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-        };
+                return Buffer.from(emailLines.join('\r\n')).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            };
 
-        const raw = createEmail();
+            const raw = createEmail();
 
-        await gmail.users.messages.send({
-            userId: 'me',
-            requestBody: {
-                raw,
-                threadId
+            try {
+                await gmail.users.messages.send({
+                    userId: 'me',
+                    requestBody: {
+                        raw,
+                        threadId
+                    }
+                });
+            } catch (error: any) {
+                // Check specifically for invalid_grant errors
+                if (error.message?.includes('invalid_grant')) {
+                    console.error('OAuth token error - invalid_grant. User may need to re-authenticate.');
+                    throw new Error('Authentication expired. Please reconnect your Gmail account.');
+                }
+                throw error;
             }
-        });
+        } catch (error) {
+            console.error('Error sending email:', error);
+            throw error; // Re-throw the error so the caller knows something went wrong
+        }
     }
 }
 

@@ -23,7 +23,7 @@ model Account {
     id     String @id @default(cuid())
     userId String
 
-    access_token  String    @unique
+    access_token  String
     refresh_token String?
     token_expiry  DateTime?
     emailAdress   String
@@ -35,6 +35,8 @@ model Account {
     user         User           @relation(fields: [userId], references: [id])
     Thread       Thread[]
     EmailAddress EmailAddress[]
+
+    @@unique([userId, emailAdress])
 }
 
 model Thread {

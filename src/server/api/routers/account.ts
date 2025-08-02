@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "@/server/db";
 import { createTRPCRouter } from "../trpc";
 import { privateProcedure } from "../trpc";
+import { TRPCError } from "@trpc/server";
 import { emailAddressSchema } from "@/lib/types";
 
 import type { Prisma } from "@prisma/client";
@@ -233,20 +234,36 @@ export const accountRouter = createTRPCRouter({
         threadId: z.string().optional(),
         inReplyTo: z.string().optional(),
     })).mutation(async ({ ctx, input }) => {
-        const account = await authoriseAccountAccess(input.accountId, ctx.auth.userId)
-        if (!account.access_token || !account.refresh_token) {
-            throw new Error("Missing access or refresh token");
+        try {
+            const account = await authoriseAccountAccess(input.accountId, ctx.auth.userId)
+            if (!account.access_token || !account.refresh_token) {
+                throw new Error("Missing access or refresh token");
+            }
+            const gmailAccount = new GmailAccount(account.access_token, account.refresh_token)
+            await gmailAccount.sendEmail({
+                to: input.to,
+                from: { name: account.name, address: account.emailAdress },
+                cc: input.cc,
+                bcc: input.bcc,
+                subject: input.subject ?? '',
+                body: input.body ?? '',
+                threadId: input.threadId,
+            })
+        } catch (error: any) {
+            if (error.message?.includes('invalid_grant') ||
+                error.message?.includes('Authentication expired')) {
+                // Handle authentication errors specifically
+                throw new TRPCError({
+                    code: 'UNAUTHORIZED',
+                    message: 'Your Gmail authentication has expired. Please reconnect your account.',
+                });
+            }
+            // Handle other errors
+            throw new TRPCError({
+                code: 'INTERNAL_SERVER_ERROR',
+                message: `Error sending email: ${error.message}`,
+            });
         }
-        const gmailAccount = new GmailAccount(account.access_token, account.refresh_token)
-        await gmailAccount.sendEmail({
-            to: input.to,
-            from: { name: account.name, address: account.emailAdress },
-            cc: input.cc,
-            bcc: input.bcc,
-            subject: input.subject ?? '',
-            body: input.body ?? '',
-            threadId: input.threadId,
-        })
     }),
 
 });
