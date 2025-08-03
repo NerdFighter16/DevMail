@@ -6,10 +6,12 @@ import { syncEmailsToDatabase } from './sync-to-db';
 class GmailAccount {
     private token: string;
     private refreshToken: string;
+    private accountId: string;
 
-    constructor(token: string, refreshToken: string) {
+    constructor(token: string, refreshToken: string, accountId: string) {
         this.token = token;
         this.refreshToken = refreshToken;
+        this.accountId = accountId;
     };
 
     private getGmailClient() {
@@ -33,7 +35,7 @@ class GmailAccount {
                 // Update the token in the database
                 try {
                     await db.account.update({
-                        where: { access_token: this.token },
+                        where: { id: this.accountId },
                         data: {
                             access_token: tokens.access_token ?? undefined,
                             refresh_token: tokens.refresh_token,
@@ -52,7 +54,7 @@ class GmailAccount {
 
                 try {
                     await db.account.update({
-                        where: { access_token: this.token },
+                        where: { id: this.accountId },
                         data: {
                             access_token: tokens.access_token,
                             token_expiry: tokens.expiry_date ? new Date(tokens.expiry_date) : null
@@ -86,22 +88,22 @@ class GmailAccount {
 
     async syncEmails() {
         const account = await db.account.findUnique({
-            where: { access_token: this.token }
+            where: { id: this.accountId }
         });
         if (!account) throw new Error("Invalid token");
 
         const gmail = this.getGmailClient();
-        
+
         try {
             const response = await gmail.users.messages.list({
                 userId: 'me',
                 maxResults: 100,
                 q: 'newer_than:3d'
             });
-    
+
             const messages = response.data.messages || [];
             const allEmails: EmailMessage[] = [];
-    
+
             for (const message of messages) {
                 try {
                     const email = await gmail.users.messages.get({
@@ -109,10 +111,10 @@ class GmailAccount {
                         id: message.id!,
                         format: 'full'
                     });
-                    
+
                     const headers = email.data.payload?.headers || [];
                     const getHeader = (name: string) => headers.find(h => h.name === name)?.value || '';
-    
+
                     const date = new Date(getHeader('Date'));
                     const emailMessage: EmailMessage = {
                         id: email.data.id!,
@@ -142,7 +144,7 @@ class GmailAccount {
                         nativeProperties: {},
                         omitted: []
                     };
-    
+
                     allEmails.push(emailMessage);
                 } catch (error: any) {
                     console.error(`Error fetching message ${message.id}:`, error);
@@ -150,7 +152,15 @@ class GmailAccount {
                     continue;
                 }
             }
-    
+
+            // Log only sent emails
+            // const sentEmails = allEmails.filter(email => email.sysLabels.includes('sent'));
+            // console.log(`[SYNC] Found ${sentEmails.length} sent emails:`);
+            // sentEmails.forEach((email, index) => {
+            //     console.log(`[SENT_EMAIL_${index + 1}] ID: ${email.id}, Subject: "${email.subject}", Thread: ${email.threadId}, Date: ${email.sentAt}`);
+            // });
+
+            ////////////
             try {
                 await syncEmailsToDatabase(allEmails, account.id);
             } catch (error) {

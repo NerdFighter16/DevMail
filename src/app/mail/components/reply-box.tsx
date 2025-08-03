@@ -8,52 +8,51 @@ import { toast } from 'sonner'
 const ReplyBox = () => {
     const [threadId] = useThread()
     const { accountId } = useThreads()
-    const { data: replyDetails } = api.account.getReplyDetails.useQuery({
-        accountId: accountId,
-        threadId: threadId || '',
-        replyType: 'reply'
-    })
+
+    const { data: replyDetails, error } = api.account.getReplyDetails.useQuery(
+        {
+            accountId: accountId!,
+            threadId: threadId!,
+            replyType: 'reply'
+        },
+        {
+            enabled: Boolean(accountId && threadId)
+        }
+    )
+
+    if (error) {
+        console.error("Error loading reply details:", error);
+        return null;
+    }
+
     if (!replyDetails) return null;
-    return <Component replyDetails={replyDetails} />
-
-
-
-    // return (
-    //     <div>
-    //         <EmailEditor />
-    //     </div>
-    // )
+    return <Component replyDetails={replyDetails} accountId={accountId!} threadId={threadId!} />
 }
 
-const Component = ({ replyDetails }: { replyDetails: NonNullable<RouterOutputs['account']['getReplyDetails']> }) => {
-    const [threadId] = useThread()
-    const { accountId } = useThreads()
+const Component = ({ replyDetails, accountId, threadId }: {
+    replyDetails: NonNullable<RouterOutputs['account']['getReplyDetails']>,
+    accountId: string,
+    threadId: string
+}) => {
+    // Use functional initial state to prevent re-computation
+    const [subject, setSubject] = React.useState(() =>
+        replyDetails.subject.startsWith('Re:') ? replyDetails.subject : `Re: ${replyDetails.subject}`
+    );
 
+    const [toValues, setToValues] = React.useState(() =>
+        replyDetails.to.map(to => ({ label: to.address ?? to.name, value: to.address }))
+    );
 
-    const [subject, setSubject] = React.useState(replyDetails.subject.startsWith('Re:') ? replyDetails.subject : `Re: ${replyDetails.subject}`);
-
-    const [toValues, setToValues] = React.useState<{ label: string, value: string }[]>(replyDetails.to.map(to => ({ label: to.address ?? to.name, value: to.address })) || [])
-    const [ccValues, setCcValues] = React.useState<{ label: string, value: string }[]>(replyDetails.cc.map(cc => ({ label: cc.address ?? cc.name, value: cc.address })) || [])
-
-    React.useEffect(() => {
-        if (!replyDetails || !threadId) return;
-
-        if (!replyDetails.subject.startsWith('Re:')) {
-            setSubject(`Re: ${replyDetails.subject}`)
-        }
-        setToValues(replyDetails.to.map(to => ({ label: to.address ?? to.name, value: to.address })))
-        setCcValues(replyDetails.cc.map(cc => ({ label: cc.address ?? cc.name, value: cc.address })))
-
-    }, [replyDetails, threadId])
-
-    console.log(replyDetails)
+    const [ccValues, setCcValues] = React.useState(() =>
+        replyDetails.cc.map(cc => ({ label: cc.address ?? cc.name, value: cc.address }))
+    )
 
     const sendEmail = api.account.sendEmail.useMutation();
     const handleSend = async (value: string) => {
-        if (!replyDetails) return;
+        if (!replyDetails || !accountId || !threadId) return;
         sendEmail.mutate({
             accountId,
-            threadId: threadId ?? undefined,
+            threadId,
             body: value,
             subject,
             from: replyDetails.from,
@@ -64,7 +63,6 @@ const Component = ({ replyDetails }: { replyDetails: NonNullable<RouterOutputs['
         }, {
             onSuccess: () => {
                 toast.success("Email sent")
-                // editor?.commands.clearContent()
             },
             onError: (error) => {
                 console.log("Error", error)
@@ -77,14 +75,8 @@ const Component = ({ replyDetails }: { replyDetails: NonNullable<RouterOutputs['
         <EmailEditor
             toValues={toValues}
             ccValues={ccValues}
-
-            setToValues={(values) => {
-                setToValues(values)
-            }}
-            setCcValues={(values) => {
-                setCcValues(values)
-            }}
-
+            setToValues={setToValues}
+            setCcValues={setCcValues}
             subject={subject}
             setSubject={setSubject}
             to={toValues.map(to => to.value)}

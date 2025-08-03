@@ -16,7 +16,6 @@ const EmailDisplay = ({ email }: Props) => {
     const { account } = useThreads()
     const letterRef = React.useRef<HTMLDivElement>(null);
 
-
     React.useEffect(() => {
         if (letterRef.current) {
             const gmailQuote = letterRef.current.querySelector('div[class*="_gmail_quote"]');
@@ -27,6 +26,10 @@ const EmailDisplay = ({ email }: Props) => {
     }, [email]);
 
     const isMe = account?.emailAdress === email.from.address
+
+    const formatRecipients = (recipients: { name?: string | null; address: string }[]) => {
+        return recipients.map(r => r.name ? `${r.name} <${r.address}>` : r.address).join(', ');
+    };
 
     return (
         <div className={cn('border rounded-md p-4 cursor-pointer transition-all  hover:translate-x-2', {
@@ -45,6 +48,35 @@ const EmailDisplay = ({ email }: Props) => {
                     })}
                 </p>
             </div>
+
+            {/* Show recipients for sent emails */}
+            {isMe && (
+                <div className="mt-2 text-sm text-gray-600">
+                    <div>
+                        <span className="font-medium">To:</span> {formatRecipients(email.to)}
+                    </div>
+                    {email.cc && email.cc.length > 0 && (
+                        <div>
+                            <span className="font-medium">Cc:</span> {formatRecipients(email.cc)}
+                        </div>
+                    )}
+                    {email.bcc && email.bcc.length > 0 && (
+                        <div>
+                            <span className="font-medium">Bcc:</span> {formatRecipients(email.bcc)}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* Show sender for received emails */}
+            {!isMe && (
+                <div className="mt-2 text-sm text-gray-600">
+                    <div>
+                        <span className="font-medium">From:</span> {email.from.name ? `${email.from.name} <${email.from.address}>` : email.from.address}
+                    </div>
+                </div>
+            )}
+
             <div className="h-4"></div>
             <Letter className='bg-white rounded-md text-black' html={email?.body ?? ""} />
         </div>
