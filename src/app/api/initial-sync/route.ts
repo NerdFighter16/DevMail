@@ -15,9 +15,9 @@ export const POST = async (req: NextRequest) => {
         if (!dbAccount.refresh_token) {
             return NextResponse.json({ error: "Invalid Gmail account" }, { status: 400 });
         }
-        
+
         // This is a Gmail account
-        const account = new GmailAccount(dbAccount.access_token, dbAccount.refresh_token);
+        const account = new GmailAccount(dbAccount.access_token, dbAccount.refresh_token, accountId);
         await account.syncEmails();
 
         return NextResponse.json({ success: true }, { status: 200 });

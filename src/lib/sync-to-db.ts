@@ -35,42 +35,42 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
         //     }))
         // }
 
-        async function syncToOrama() {
-            console.log("Starting syncToOrama, emails count:", emails.length);
-            await Promise.all(emails.map((email, idx) => {
-                return (async () => {
-                    try {
-                        console.log(`[Orama] Inserting email #${idx + 1}:`, email.subject, email.id);
-                        const body = turndown.turndown(email.body ?? email.bodySnippet ?? '');
-                        const payload = `From: ${email.from.name} <${email.from.address}>\nTo: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}\nSubject: ${email.subject}\nBody: ${body}\n SentAt: ${new Date(email.sentAt).toLocaleString()}`
-                        const bodyEmbedding = await getEmbeddings(payload);
-                        await oramaClient.insert({
-                            title: email.subject,
-                            body: body,
-                            rawBody: email.bodySnippet ?? '',
-                            from: `${email.from.name} <${email.from.address}>`,
-                            to: email.to.map(t => `${t.name} <${t.address}>`),
-                            sentAt: new Date(email.sentAt).toLocaleString(),
-                            embeddings: bodyEmbedding,
-                            threadId: email.threadId
-                        });
-                        console.log(`[Orama] Inserted email #${idx + 1}:`, email.subject, email.id);
-                    } catch (err) {
-                        console.error(`[Orama] Failed to insert email #${idx + 1}:`, email.subject, email.id, err);
-                    }
-                })();
-            }));
-            console.log("Finished syncToOrama, emails count:", emails.length);
-        }
+        // async function syncToOrama() {
+        //     console.log("Starting syncToOrama, emails count:", emails.length);
+        //     await Promise.all(emails.map((email, idx) => {
+        //         return (async () => {
+        //             try {
+        //                 console.log(`[Orama] Inserting email #${idx + 1}:`, email.subject, email.id);
+        //                 const body = turndown.turndown(email.body ?? email.bodySnippet ?? '');
+        //                 const payload = `From: ${email.from.name} <${email.from.address}>\nTo: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}\nSubject: ${email.subject}\nBody: ${body}\n SentAt: ${new Date(email.sentAt).toLocaleString()}`
+        //                 const bodyEmbedding = await getEmbeddings(payload);
+        //                 await oramaClient.insert({
+        //                     title: email.subject,
+        //                     body: body,
+        //                     rawBody: email.bodySnippet ?? '',
+        //                     from: `${email.from.name} <${email.from.address}>`,
+        //                     to: email.to.map(t => `${t.name} <${t.address}>`),
+        //                     sentAt: new Date(email.sentAt).toLocaleString(),
+        //                     embeddings: bodyEmbedding,
+        //                     threadId: email.threadId
+        //                 });
+        //                 console.log(`[Orama] Inserted email #${idx + 1}:`, email.subject, email.id);
+        //             } catch (err) {
+        //                 console.error(`[Orama] Failed to insert email #${idx + 1}:`, email.subject, email.id, err);
+        //             }
+        //         })();
+        //     }));
+        //     console.log("Finished syncToOrama, emails count:", emails.length);
+        // }
 
         async function syncToDB() {
             for (const [index, email] of emails.entries()) {
                 await upsertEmail(email, index, accountId);
             }
         }
-        // await Promise.all([syncToDB()])
+        await Promise.all([syncToDB()])
 
-        await Promise.all([syncToOrama(), syncToDB()])
+        // await Promise.all([syncToOrama(), syncToDB()])
 
         // await oramaClient.saveIndex()
     } catch (error) {

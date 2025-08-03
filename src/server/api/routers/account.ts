@@ -78,7 +78,7 @@ export const accountRouter = createTRPCRouter({
 
         if (account.refresh_token) {
             // This is a Gmail account
-            const acc = new GmailAccount(account.access_token, account.refresh_token)
+            const acc = new GmailAccount(account.access_token, account.refresh_token, input.accountId)
             acc.syncEmails().catch(console.error)
         }
         let filter: Prisma.ThreadWhereInput = {}
@@ -103,6 +103,9 @@ export const accountRouter = createTRPCRouter({
                     },
                     select: {
                         from: true,
+                        to: true,
+                        cc: true,
+                        bcc: true,
                         body: true,
                         bodySnippet: true,
                         emailLabel: true,
@@ -172,54 +175,66 @@ export const accountRouter = createTRPCRouter({
                 raw: prismaEmail.raw,
             };
         };
-
-        const lastExternalEmail = thread.emails
-            .reverse()
-            .find(email => email.from.address !== account.emailAdress);
-
-        if (!lastExternalEmail) {
-            throw new Error("No external email found in thread");
-        }
-
-        const allRecipients = new Set([
-            ...thread.emails.flatMap(e => [
-                mapPrismaEmailAddressToEmailAddress(e.from),
-                ...e.to.map(mapPrismaEmailAddressToEmailAddress),
-                ...e.cc.map(mapPrismaEmailAddressToEmailAddress),
-            ]),
-        ]);
-
-        if (input.replyType === 'reply') {
+    
+        // Check if this is a sent thread (all emails are from the current user)
+        const isSentThread = thread.emails.every(email => email.from.address === account.emailAdress);
+        
+        let targetEmail;
+        
+        if (isSentThread) {
+            // For sent threads, use the last email's recipients
+            targetEmail = thread.emails[thread.emails.length - 1];
+            if (!targetEmail) {
+                throw new Error("No email found in sent thread");
+            }
+            
+            // For sent emails, we want to reply to the original recipients
             return {
-                to: [mapPrismaEmailAddressToEmailAddress(lastExternalEmail.from)],
-                cc: [],
+                to: targetEmail.to.map(to => mapPrismaEmailAddressToEmailAddress(to)),
+                cc: targetEmail.cc.map(cc => mapPrismaEmailAddressToEmailAddress(cc)),
                 from: { name: account.name, address: account.emailAdress },
-                subject: `${lastExternalEmail.subject}`,
-                inReplyTo: lastExternalEmail.internetMessageId,
+                subject: targetEmail.subject.startsWith('Re:') ? targetEmail.subject : `Re: ${targetEmail.subject}`,
+                inReplyTo: targetEmail.internetMessageId,
             };
-        } else if (input.replyType === 'replyAll') {
-            const toRecipients = Array.from(allRecipients).filter(r => r.address !== account.emailAdress && r.address !== lastExternalEmail.from.address);
-            const ccRecipients = thread.emails.flatMap(e => e.cc.map(mapPrismaEmailAddressToEmailAddress));
-
-            return {
-                to: [mapPrismaEmailAddressToEmailAddress(lastExternalEmail.from), ...toRecipients],
-                cc: ccRecipients,
-                from: { name: account.name, address: account.emailAdress },
-                subject: `${lastExternalEmail.subject}`,
-                inReplyTo: lastExternalEmail.internetMessageId,
-            };
+        } else {
+            // For inbox threads, find the last external email
+            const lastExternalEmail = thread.emails
+                .reverse()
+                .find(email => email.from.address !== account.emailAdress);
+    
+            if (!lastExternalEmail) {
+                throw new Error("No external email found in thread");
+            }
+    
+            const allRecipients = new Set([
+                ...thread.emails.flatMap(e => [
+                    mapPrismaEmailAddressToEmailAddress(e.from),
+                    ...e.to.map(mapPrismaEmailAddressToEmailAddress),
+                    ...e.cc.map(mapPrismaEmailAddressToEmailAddress),
+                ]),
+            ]);
+    
+            if (input.replyType === 'reply') {
+                return {
+                    to: [mapPrismaEmailAddressToEmailAddress(lastExternalEmail.from)],
+                    cc: [],
+                    from: { name: account.name, address: account.emailAdress },
+                    subject: lastExternalEmail.subject.startsWith('Re:') ? lastExternalEmail.subject : `Re: ${lastExternalEmail.subject}`,
+                    inReplyTo: lastExternalEmail.internetMessageId,
+                };
+            } else if (input.replyType === 'replyAll') {
+                const toRecipients = Array.from(allRecipients).filter(r => r.address !== account.emailAdress && r.address !== lastExternalEmail.from.address);
+                const ccRecipients = thread.emails.flatMap(e => e.cc.map(mapPrismaEmailAddressToEmailAddress));
+    
+                return {
+                    to: [mapPrismaEmailAddressToEmailAddress(lastExternalEmail.from), ...toRecipients],
+                    cc: ccRecipients,
+                    from: { name: account.name, address: account.emailAdress },
+                    subject: lastExternalEmail.subject.startsWith('Re:') ? lastExternalEmail.subject : `Re: ${lastExternalEmail.subject}`,
+                    inReplyTo: lastExternalEmail.internetMessageId,
+                };
+            }
         }
-
-        return {
-            to: [
-                mapPrismaEmailAddressToEmailAddress(lastExternalEmail.from),
-                ...lastExternalEmail.to.map(mapPrismaEmailAddressToEmailAddress),
-            ],
-            cc: lastExternalEmail.cc.map(mapPrismaEmailAddressToEmailAddress),
-            from: { name: account.name, address: account.emailAdress },
-            subject: `${lastExternalEmail.subject}`,
-            inReplyTo: lastExternalEmail.internetMessageId,
-        };
     }),
 
     sendEmail: privateProcedure.input(z.object({
@@ -239,7 +254,7 @@ export const accountRouter = createTRPCRouter({
             if (!account.access_token || !account.refresh_token) {
                 throw new Error("Missing access or refresh token");
             }
-            const gmailAccount = new GmailAccount(account.access_token, account.refresh_token)
+            const gmailAccount = new GmailAccount(account.access_token, account.refresh_token, account.id)
             await gmailAccount.sendEmail({
                 to: input.to,
                 from: { name: account.name, address: account.emailAdress },
