@@ -33,6 +33,7 @@ export class OramaManager {
             this.orama = await restore('json', account.oramaIndex as any);
         } else {
             this.orama = await create({
+
                 schema: {
                     title: "string",
                     body: "string",
@@ -40,7 +41,7 @@ export class OramaManager {
                     from: 'string',
                     to: 'string[]',
                     sentAt: 'string',
-                    embeddings: 'vector[1024]',
+                    embeddings: 'vector[384]',
                     threadId: 'string'
                 },
             });
@@ -82,7 +83,18 @@ export class OramaManager {
         await this.saveIndex();
     }
 
+    // async debugIndex() {
+    //     const allDocs = await search(this.orama, {
+    //         term: "*",
+    //         limit: 1000
+    //     });
+
+    //     console.log("First document embedding length:",
+    //         allDocs.hits[0]?.document.embeddings?.length);
+    // }
 }
+
+// Add this to orama.ts temporarily
 
 // // Usage example:
 // async function main() {
