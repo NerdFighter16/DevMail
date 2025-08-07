@@ -7,76 +7,87 @@ import { getEmbeddings } from './embeddings';
 import { turndown } from './turndown';
 
 async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
-    console.log(`Syncing ${emails.length} emails to database`);
+    console.log(`Syncing ${emails.length} emails to database with RAG embeddings`);
     const limit = pLimit(10); // Process up to 10 emails concurrently
 
-    const oramaClient = new OramaManager(accountId)
-    await oramaClient.initialize()
+    const oramaClient = new OramaManager(accountId);
+    await oramaClient.initialize();
 
     try {
+        // Process embeddings in parallel with database operations
+        async function syncToOrama() {
+            const batchSize = 5; // Smaller batch for embeddings to avoid memory issues
+            const batches = [];
+            
+            // Create batches
+            for (let i = 0; i < emails.length; i += batchSize) {
+                batches.push(emails.slice(i, i + batchSize));
+            }
 
-        // async function syncToOrama() {
-        //     await Promise.all(emails.map(email => {
-        //         return limit(async () => {
-        //             const body = turndown.turndown(email.body ?? email.bodySnippet ?? '')
-        //             const payload = `From: ${email.from.name} <${email.from.address}>\nTo: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}\nSubject: ${email.subject}\nBody: ${body}\n SentAt: ${new Date(email.sentAt).toLocaleString()}`
-        //             // const bodyEmbedding = await getEmbeddings(payload);
-        //             await oramaClient.insert({
-        //                 title: email.subject,
-        //                 body: body,
-        //                 rawBody: email.bodySnippet ?? '',
-        //                 from: `${email.from.name} <${email.from.address}>`,
-        //                 to: email.to.map(t => `${t.name} <${t.address}>`),
-        //                 sentAt: new Date(email.sentAt).toLocaleString(),
-        //                 // embeddings: bodyEmbedding,
-        //                 threadId: email.threadId
-        //             })
-        //         })
-        //     }))
-        // }
+            // Process batches concurrently
+            await Promise.all(batches.map(async (batch, batchIndex) => {
+                console.log(`[Orama] Processing batch ${batchIndex + 1}/${batches.length}`);
+                
+                const embeddingPromises = batch.map(async (email, index) => {
+                    try {
+                        const body = turndown.turndown(email.body ?? email.bodySnippet ?? '');
+                        const payload = `From: ${email.from.name} <${email.from.address}>
+To: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}
+Subject: ${email.subject}
+Body: ${body}
+SentAt: ${new Date(email.sentAt).toLocaleString()}`;
+                        
+                        // Generate embedding
+                        const bodyEmbedding = await getEmbeddings(payload);
+                        
+                        return {
+                            title: email.subject,
+                            body: body,
+                            rawBody: email.bodySnippet ?? '',
+                            from: `${email.from.name} <${email.from.address}>`,
+                            to: email.to.map(t => `${t.name} <${t.address}>`),
+                            sentAt: new Date(email.sentAt).toLocaleString(),
+                            embeddings: bodyEmbedding,
+                            threadId: email.threadId,
+                            emailId: email.id
+                        };
+                    } catch (err) {
+                        console.error(`[Orama] Failed to process email ${email.id}:`, err);
+                        return null; // Skip failed embeddings but continue
+                    }
+                });
 
-        // async function syncToOrama() {
-        //     console.log("Starting syncToOrama, emails count:", emails.length);
-        //     await Promise.all(emails.map((email, idx) => {
-        //         return (async () => {
-        //             try {
-        //                 console.log(`[Orama] Inserting email #${idx + 1}:`, email.subject, email.id);
-        //                 const body = turndown.turndown(email.body ?? email.bodySnippet ?? '');
-        //                 const payload = `From: ${email.from.name} <${email.from.address}>\nTo: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}\nSubject: ${email.subject}\nBody: ${body}\n SentAt: ${new Date(email.sentAt).toLocaleString()}`
-        //                 const bodyEmbedding = await getEmbeddings(payload);
-        //                 await oramaClient.insert({
-        //                     title: email.subject,
-        //                     body: body,
-        //                     rawBody: email.bodySnippet ?? '',
-        //                     from: `${email.from.name} <${email.from.address}>`,
-        //                     to: email.to.map(t => `${t.name} <${t.address}>`),
-        //                     sentAt: new Date(email.sentAt).toLocaleString(),
-        //                     embeddings: bodyEmbedding,
-        //                     threadId: email.threadId
-        //                 });
-        //                 console.log(`[Orama] Inserted email #${idx + 1}:`, email.subject, email.id);
-        //             } catch (err) {
-        //                 console.error(`[Orama] Failed to insert email #${idx + 1}:`, email.subject, email.id, err);
-        //             }
-        //         })();
-        //     }));
-        //     console.log("Finished syncToOrama, emails count:", emails.length);
-        // }
+                const results = await Promise.all(embeddingPromises);
+                const validResults = results.filter(Boolean);
+                
+                // Insert valid results
+                await Promise.all(validResults.map(doc => 
+                    limit(() => oramaClient.insert(doc))
+                ));
+                
+                console.log(`[Orama] Batch ${batchIndex + 1} completed: ${validResults.length} emails processed`);
+            }));
+            
+            await oramaClient.saveIndex();
+            console.log('[Orama] All embeddings synced successfully');
+        }
 
+        // Database operations (keep existing logic)
         async function syncToDB() {
             for (const [index, email] of emails.entries()) {
                 await upsertEmail(email, index, accountId);
             }
         }
-        await Promise.all([syncToDB()])
 
-        // await Promise.all([syncToOrama(), syncToDB()])
+        // Run both operations in parallel
+        await Promise.all([
+            syncToOrama(),
+            syncToDB()
+        ]);
 
-        // await oramaClient.saveIndex()
     } catch (error) {
-        console.log('error', error)
+        console.error('Error during sync:', error);
     }
-
 }
 
 async function upsertEmail(email: EmailMessage, index: number, accountId: string) {

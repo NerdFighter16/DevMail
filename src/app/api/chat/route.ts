@@ -136,7 +136,7 @@ export async function POST(req: Request) {
         const lastMessage = messages[messages.length - 1];
 
         const context = await oramaManager.vectorSearch({ prompt: lastMessage.content });
-        // console.log(context.hits.length + ' hits found');
+        console.log(context.hits.length + ' hits found');
         // console.log(context.hits.map(hit => hit.document));
 
         // Prepare context for Cohere
