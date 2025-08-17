@@ -9,7 +9,7 @@ import { ThemeToggle } from '@/components/theme-toggle'
 export default function MailWrapper() {
     return (
         <>
-            <div className="absolute bottom-4 left-4 ">
+            <div className="fixed bottom-4 left-4 z-50">
                 <div className="flex items-center gap-2">
                     <UserButton />
                     <ThemeToggle />

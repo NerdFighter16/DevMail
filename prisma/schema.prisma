@@ -11,12 +11,13 @@ datasource db {
 }
 
 model User {
-    id          String    @id @default(cuid())
-    emailAdress String    @unique
-    firstName   String?
-    lastName    String?
-    imageUrl    String?
-    accounts    Account[]
+    id                 String              @id @default(cuid())
+    emailAdress        String              @unique
+    firstName          String?
+    lastName           String?
+    imageUrl           String?
+    accounts           Account[]
+    StripeSubscription StripeSubscription?
 }
 
 model Account {
@@ -24,7 +25,7 @@ model Account {
     userId String
 
     access_token  String
-    refresh_token String?
+    refresh_token String
     token_expiry  DateTime?
     emailAdress   String
     name          String
@@ -37,6 +38,20 @@ model Account {
     EmailAddress EmailAddress[]
 
     @@unique([userId, emailAdress])
+}
+
+model StripeSubscription {
+    id        String   @id @default(cuid())
+    createdAt DateTime @default(now())
+    userId    String   @unique
+    user      User     @relation(fields: [userId], references: [id])
+
+    customerId     String
+    subscriptionId String @unique
+    priceId        String
+
+    currentPeriodEnd DateTime
+    updatedAt        DateTime @updatedAt
 }
 
 model Thread {

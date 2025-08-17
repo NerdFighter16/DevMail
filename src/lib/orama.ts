@@ -34,7 +34,9 @@ export class OramaManager {
         } else {
             this.orama = await create({
 
+                // In the schema definition, add id field
                 schema: {
+                    id: "string", // Add this for unique identification
                     title: "string",
                     body: "string",
                     rawBody: "string",
