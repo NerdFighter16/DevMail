@@ -25,6 +25,7 @@ export function AccountSwitcher({
     isCollapsed
 }: AccountSwitcherProps) {
     const { data: accounts } = api.account.getAccounts.useQuery()
+    console.log(accounts)
     const [accountId, setAccountId] = useLocalStorage('accountId', '')
     //so that on opening or closing the same email remains persistent
     //the email remains persistent over time 

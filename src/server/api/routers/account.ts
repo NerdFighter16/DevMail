@@ -76,11 +76,11 @@ export const accountRouter = createTRPCRouter({
     })).query(async ({ ctx, input }) => {
         const account = await authoriseAccountAccess(input.accountId, ctx.auth.userId)
 
-        if (account.refresh_token) {
-            // This is a Gmail account
-            const acc = new GmailAccount(account.access_token, account.refresh_token, input.accountId)
-            acc.syncEmails().catch(console.error)
-        }
+        // if (account.refresh_token) {
+        //     // This is a Gmail account
+        //     const acc = new GmailAccount(account.access_token, account.refresh_token, input.accountId)
+        //     acc.syncEmails().catch(console.error)
+        // }
         let filter: Prisma.ThreadWhereInput = {}
         if (input.tab === "inbox") {
             filter = inboxFilter(account.id)
@@ -122,6 +122,17 @@ export const accountRouter = createTRPCRouter({
             }
         })
         return threads
+    }),
+
+    syncAccount: privateProcedure.input(z.object({
+        accountId: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+        const account = await authoriseAccountAccess(input.accountId, ctx.auth.userId);
+        if (account.refresh_token) {
+            const acc = new GmailAccount(account.access_token, account.refresh_token, input.accountId);
+            await acc.syncEmails();
+        }
+        return { success: true };
     }),
 
     getEmailSuggestions: privateProcedure.input(z.object({
@@ -175,19 +186,19 @@ export const accountRouter = createTRPCRouter({
                 raw: prismaEmail.raw,
             };
         };
-    
+
         // Check if this is a sent thread (all emails are from the current user)
         const isSentThread = thread.emails.every(email => email.from.address === account.emailAdress);
-        
+
         let targetEmail;
-        
+
         if (isSentThread) {
             // For sent threads, use the last email's recipients
             targetEmail = thread.emails[thread.emails.length - 1];
             if (!targetEmail) {
                 throw new Error("No email found in sent thread");
             }
-            
+
             // For sent emails, we want to reply to the original recipients
             return {
                 to: targetEmail.to.map(to => mapPrismaEmailAddressToEmailAddress(to)),
@@ -201,11 +212,11 @@ export const accountRouter = createTRPCRouter({
             const lastExternalEmail = thread.emails
                 .reverse()
                 .find(email => email.from.address !== account.emailAdress);
-    
+
             if (!lastExternalEmail) {
                 throw new Error("No external email found in thread");
             }
-    
+
             const allRecipients = new Set([
                 ...thread.emails.flatMap(e => [
                     mapPrismaEmailAddressToEmailAddress(e.from),
@@ -213,7 +224,7 @@ export const accountRouter = createTRPCRouter({
                     ...e.cc.map(mapPrismaEmailAddressToEmailAddress),
                 ]),
             ]);
-    
+
             if (input.replyType === 'reply') {
                 return {
                     to: [mapPrismaEmailAddressToEmailAddress(lastExternalEmail.from)],
@@ -225,7 +236,7 @@ export const accountRouter = createTRPCRouter({
             } else if (input.replyType === 'replyAll') {
                 const toRecipients = Array.from(allRecipients).filter(r => r.address !== account.emailAdress && r.address !== lastExternalEmail.from.address);
                 const ccRecipients = thread.emails.flatMap(e => e.cc.map(mapPrismaEmailAddressToEmailAddress));
-    
+
                 return {
                     to: [mapPrismaEmailAddressToEmailAddress(lastExternalEmail.from), ...toRecipients],
                     cc: ccRecipients,
@@ -264,6 +275,10 @@ export const accountRouter = createTRPCRouter({
                 body: input.body ?? '',
                 threadId: input.threadId,
             })
+
+            // Sync emails after sending
+            gmailAccount.syncEmails().catch(console.error);
+
         } catch (error: any) {
             if (error.message?.includes('invalid_grant') ||
                 error.message?.includes('Authentication expired')) {
@@ -279,6 +294,38 @@ export const accountRouter = createTRPCRouter({
                 message: `Error sending email: ${error.message}`,
             });
         }
+    }),
+
+    searchEmails: privateProcedure.input(z.object({
+        accountId: z.string(),
+        query: z.string(),
+        limit: z.number().optional().default(10)
+    })).mutation(async ({ ctx, input }) => {
+        const account = await authoriseAccountAccess(input.accountId, ctx.auth.userId);
+
+        const { OramaManager } = await import('@/lib/orama');
+
+        const oramaManager = new OramaManager(account.id);
+        await oramaManager.initialize();
+
+        const searchResults = await oramaManager.search({
+            term: input.query,
+        });
+        console.log(searchResults);
+        // Deduplicate results based on document ID or title+from+sentAt combination
+        // const uniqueResults = {
+        //     ...searchResults,
+        //     hits: searchResults.hits.filter((hit, index, self) =>
+        //         index === self.findIndex(h =>
+        //             h.document.id === hit.document.id ||
+        //             (h.document.title === hit.document.title &&
+        //                 h.document.from === hit.document.from &&
+        //                 h.document.sentAt === hit.document.sentAt)
+        //         )
+        //     ).slice(0, input.limit)
+        // };
+
+        return searchResults;
     }),
 
 });
