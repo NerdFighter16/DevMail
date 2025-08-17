@@ -1,4 +1,4 @@
-import { create, insert, search, save, load, type AnyOrama } from "@orama/orama";
+import { create, insert, search, save, load, type AnyOrama, remove } from "@orama/orama";
 import { persist, restore } from "@orama/plugin-data-persistence";
 import { db } from "@/server/db";
 import { getEmbeddings } from "@/lib/embeddings";
@@ -74,13 +74,22 @@ export class OramaManager {
         return results
     }
 
-    async search({ term }: { term: string }) {
-        return await search(this.orama, {
-            term: term,
-        });
+    async search(params: any) {
+        return await search(this.orama, params);
     }
 
     async insert(document: any) {
+        await insert(this.orama, document);
+        await this.saveIndex();
+    }
+
+    async remove(id: string) {
+        await remove(this.orama, id);
+        await this.saveIndex();
+    }
+
+    async update(id: string, document: any) {
+        await remove(this.orama, id);
         await insert(this.orama, document);
         await this.saveIndex();
     }

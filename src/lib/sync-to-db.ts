@@ -32,10 +32,10 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
                     try {
                         const body = turndown.turndown(email.body ?? email.bodySnippet ?? '');
                         const payload = `From: ${email.from.name} <${email.from.address}>
-To: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}
-Subject: ${email.subject}
-Body: ${body}
-SentAt: ${new Date(email.sentAt).toLocaleString()}`;
+                                        To: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}
+                                        Subject: ${email.subject}
+                                        Body: ${body}
+                                        SentAt: ${new Date(email.sentAt).toLocaleString()}`;
 
                         // Generate embedding
                         const bodyEmbedding = await getEmbeddings(payload);
@@ -62,7 +62,24 @@ SentAt: ${new Date(email.sentAt).toLocaleString()}`;
 
                 // Insert valid results
                 await Promise.all(validResults.map(doc =>
-                    limit(() => oramaClient.insert(doc))
+                    limit(async () => {
+                        if (!doc) return;
+                        // Check if the document already exists
+                        const searchResult = await oramaClient.search({
+                            term: doc.emailId,
+                            // properties: ['emailId'],
+                            exact: true
+                        });
+
+                        if (searchResult.count > 0 && searchResult.hits[0]) {
+                            // Update existing document
+                            console.log(`[Orama] Updating document for email ${doc.emailId}`);
+                            await oramaClient.update(searchResult.hits[0].id, doc);
+                        } else {
+                            // Insert new document
+                            await oramaClient.insert(doc);
+                        }
+                    })
                 ));
 
                 console.log(`[Orama] Batch ${batchIndex + 1} completed: ${validResults.length} emails processed`);

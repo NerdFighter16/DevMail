@@ -76,11 +76,11 @@ export const accountRouter = createTRPCRouter({
     })).query(async ({ ctx, input }) => {
         const account = await authoriseAccountAccess(input.accountId, ctx.auth.userId)
 
-        if (account.refresh_token) {
-            // This is a Gmail account
-            const acc = new GmailAccount(account.access_token, account.refresh_token, input.accountId)
-            acc.syncEmails().catch(console.error)
-        }
+        // if (account.refresh_token) {
+        //     // This is a Gmail account
+        //     const acc = new GmailAccount(account.access_token, account.refresh_token, input.accountId)
+        //     acc.syncEmails().catch(console.error)
+        // }
         let filter: Prisma.ThreadWhereInput = {}
         if (input.tab === "inbox") {
             filter = inboxFilter(account.id)
@@ -122,6 +122,17 @@ export const accountRouter = createTRPCRouter({
             }
         })
         return threads
+    }),
+
+    syncAccount: privateProcedure.input(z.object({
+        accountId: z.string(),
+    })).mutation(async ({ ctx, input }) => {
+        const account = await authoriseAccountAccess(input.accountId, ctx.auth.userId);
+        if (account.refresh_token) {
+            const acc = new GmailAccount(account.access_token, account.refresh_token, input.accountId);
+            await acc.syncEmails();
+        }
+        return { success: true };
     }),
 
     getEmailSuggestions: privateProcedure.input(z.object({
@@ -264,6 +275,10 @@ export const accountRouter = createTRPCRouter({
                 body: input.body ?? '',
                 threadId: input.threadId,
             })
+
+            // Sync emails after sending
+            gmailAccount.syncEmails().catch(console.error);
+
         } catch (error: any) {
             if (error.message?.includes('invalid_grant') ||
                 error.message?.includes('Authentication expired')) {
@@ -298,19 +313,19 @@ export const accountRouter = createTRPCRouter({
         });
         console.log(searchResults);
         // Deduplicate results based on document ID or title+from+sentAt combination
-        const uniqueResults = {
-            ...searchResults,
-            hits: searchResults.hits.filter((hit, index, self) =>
-                index === self.findIndex(h =>
-                    h.document.id === hit.document.id ||
-                    (h.document.title === hit.document.title &&
-                        h.document.from === hit.document.from &&
-                        h.document.sentAt === hit.document.sentAt)
-                )
-            ).slice(0, input.limit)
-        };
+        // const uniqueResults = {
+        //     ...searchResults,
+        //     hits: searchResults.hits.filter((hit, index, self) =>
+        //         index === self.findIndex(h =>
+        //             h.document.id === hit.document.id ||
+        //             (h.document.title === hit.document.title &&
+        //                 h.document.from === hit.document.from &&
+        //                 h.document.sentAt === hit.document.sentAt)
+        //         )
+        //     ).slice(0, input.limit)
+        // };
 
-        return uniqueResults;
+        return searchResults;
     }),
 
 });
