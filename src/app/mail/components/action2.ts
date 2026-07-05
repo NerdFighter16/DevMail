@@ -32,14 +32,14 @@ When responding, please keep in mind:
 `;
 
     try {
-        const response = await cohere.generate({
-            model: 'command-r-plus',
-            prompt: fullPrompt,
+        const response = await cohere.chat({
+            model: 'command-r-plus-08-2024',
+            message: fullPrompt,
             maxTokens: 400,
             temperature: 0.7,
         });
 
-        const output = response.generations?.[0]?.text?.trim() || '';
+        const output = response.text?.trim() || '';
         // console.log('\n✅ Final Email Output:\n');
         // console.log(output);
         return output;
@@ -75,14 +75,14 @@ Your output is directly concatenated to the input, so do not add any new lines o
 `;
 
     try {
-        const response = await cohere.generate({
-            model: 'command-r-plus',
-            prompt,
+        const response = await cohere.chat({
+            model: 'command-r-plus-08-2024',
+            message: prompt,
             maxTokens: 60,
             temperature: 0.6,
         });
 
-        const result = response.generations?.[0]?.text?.trim() || '';
+        const result = response.text?.trim() || '';
 
         return {
             output: result,
