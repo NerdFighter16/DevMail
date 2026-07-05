@@ -67,7 +67,7 @@ export function ThreadDisplay() {
     // const thread = _thread ?? foundThread
 
     return (
-        <div className="flex flex-col h-full">
+        <div className="flex flex-col h-screen overflow-y-auto">
             <div className="flex items-center p-2">
                 <div className="flex items-center gap-2">
                     <Tooltip>
@@ -233,7 +233,7 @@ export function ThreadDisplay() {
                             )}
                         </div>
                         <Separator />
-                        <div className="max-h-[calc(100vh-400px)] overflow-scroll flex flex-col">
+                        <div className="max-h-[calc(100vh-200px)] overflow-scroll flex flex-col">
                             <div className="p-6 flex flex-col gap-4">
                                 {thread.emails.map(email => {
                                     return <EmailDisplay key={email.id} email={email} />

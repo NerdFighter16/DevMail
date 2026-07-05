@@ -67,7 +67,7 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
                         // Check if the document already exists
                         const searchResult = await oramaClient.search({
                             term: doc.emailId,
-                            // properties: ['emailId'],
+                            properties: ['emailId'],
                             exact: true
                         });
 

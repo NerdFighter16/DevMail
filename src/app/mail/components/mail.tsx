@@ -157,7 +157,8 @@ export default function Mail({
                         "min-w-[50px] transition-all duration-300 ease-in-out"
                     )}
                 >
-                    <div className="flex flex-col h-full flex-1">
+                    {/* <div className="flex flex-col h-full flex-1"> */}
+                    <div className="flex flex-col h-screen overflow-y-auto">
                         <div
                             className={cn(
                                 "flex h-[52px] items-center justify-center",
@@ -186,42 +187,40 @@ export default function Mail({
                             done = false;
                         }
                     }}>
-                        <div className="flex items-center px-4 py-2">
-                            <h1 className="text-xl font-bold">Inbox</h1>
-                            <TabsList className="ml-auto">
-                                <TabsTrigger
-                                    value="inbox"
-                                    className="text-zinc-600 dark:text-zinc-200"
-                                >
-                                    Inbox
-                                </TabsTrigger>
-                                <TabsTrigger
-                                    value="done"
-                                    className="text-zinc-600 dark:text-zinc-200"
-                                >
-                                    Done
-                                </TabsTrigger>
-                            </TabsList>
-                        </div>
-                        <Separator />
-                        <SearchBar />
-                        <TabsContent value="inbox" className="m-0">
-                            {/* <ThreadList /> */}
-                            {/* ThreadList */}
-                            <ThreadList />
-                        </TabsContent>
-                        <TabsContent value="done" className="m-0">
-                            {/* <ThreadList /> */}
-                            <ThreadList />
-                            {/* ThreadList */}
-                        </TabsContent>
+                        <div className="flex flex-col h-screen overflow-y-auto">
+                            <div className="flex items-center px-4 py-2">
+                                <h1 className="text-xl font-bold">Inbox</h1>
+                                <TabsList className="ml-auto">
+                                    <TabsTrigger
+                                        value="inbox"
+                                        className="text-zinc-600 dark:text-zinc-200"
+                                    >
+                                        Inbox
+                                    </TabsTrigger>
+                                    <TabsTrigger
+                                        value="done"
+                                        className="text-zinc-600 dark:text-zinc-200"
+                                    >
+                                        Done
+                                    </TabsTrigger>
+                                </TabsList>
+                            </div>
+                            <Separator />
+                            <SearchBar />
+                            <TabsContent value="inbox" className="m-0">
+                                <ThreadList />
+                            </TabsContent>
+                            <TabsContent value="done" className="m-0">
+                                <ThreadList />
+                            </TabsContent></div>
+
                     </Tabs>
                 </ResizablePanel>
                 <ResizableHandle withHandle />
                 <ResizablePanel defaultSize={defaultLayout[2]} minSize={30}>
-                    {/* <ThreadDisplay /> */}
+
                     <ThreadDisplay />
-                    ThreadDisplay
+
                 </ResizablePanel>
             </ResizablePanelGroup>
         </TooltipProvider>
