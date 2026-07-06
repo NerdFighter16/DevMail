@@ -11,9 +11,7 @@ const config = {
     typescript: {
         ignoreBuildErrors: true,
     },
-    eslint: {
-        ignoreDuringBuilds: true,
-    },
+    serverExternalPackages: ['@xenova/transformers'],
 };
 
 export default config;
