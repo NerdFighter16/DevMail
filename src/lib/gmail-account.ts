@@ -97,8 +97,8 @@ class GmailAccount {
         try {
             const response = await gmail.users.messages.list({
                 userId: 'me',
-                maxResults: 100,
-                q: 'newer_than:3d'
+                maxResults: 10,
+                q: 'newer_than:2d'
             });
 
             const messages = response.data.messages || [];

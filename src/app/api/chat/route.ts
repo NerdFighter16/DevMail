@@ -162,7 +162,7 @@ When responding, please keep in mind:
 
         // Call Cohere's chat endpoint
         const response = await cohere.chat({
-            model: "command-r-plus", // or another Cohere chat model
+            model: "command-r-plus-08-2024", // or another Cohere chat model
             message: lastMessage.content,
             chatHistory: messages
                 .filter((m: any) => m.role === "user" || m.role === "assistant")

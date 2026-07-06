@@ -37,6 +37,7 @@ export class OramaManager {
                 // In the schema definition, add id field
                 schema: {
                     id: "string", // Add this for unique identification
+                    emailId: "string",
                     title: "string",
                     body: "string",
                     rawBody: "string",
