@@ -1,12 +1,13 @@
 'use server'
 
-import { auth } from '@clerk/nextjs/server'
+import { auth } from '@/auth'
 import { stripe } from './stripe'
 import { redirect } from 'next/navigation'
 import { db } from "@/server/db";
 
 export async function createStripeSession() {
-    const { userId } = await auth()
+    const userSession = await auth()
+    const userId = userSession?.user?.id
 
     if (!userId) {
         throw new Error('Unauthorised , User not found')
@@ -34,7 +35,8 @@ export async function createStripeSession() {
 }
 
 export async function getSubscriptionStatus() {
-    const { userId } = await auth();
+    const userSession = await auth();
+    const userId = userSession?.user?.id;
     if (!userId) {
         return false
     }

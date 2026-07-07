@@ -5,7 +5,7 @@ import { Geist } from "next/font/google";
 
 import { TRPCReactProvider } from "@/trpc/react";
 
-import { ClerkProvider } from "@clerk/nextjs";
+
 import { ThemeProvider } from "@/components/theme-provider";
 import KBar from "@/components/kbar";
 import { Toaster } from "sonner";
@@ -25,9 +25,8 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <ClerkProvider>
-      <html lang="en" suppressHydrationWarning className={`${geist.variable}`}>
-        <body>
+    <html lang="en" suppressHydrationWarning className={`${geist.variable}`}>
+      <body>
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
             <TRPCReactProvider>
               <KBar>
@@ -38,6 +37,5 @@ export default function RootLayout({
           </ThemeProvider>
         </body>
       </html>
-    </ClerkProvider >
   );
 } 

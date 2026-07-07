@@ -1,6 +1,6 @@
 // src/app/mail/MailWrapper.tsx
 'use client'
-import { UserButton } from '@clerk/nextjs'
+import SignOutButton from '@/components/sign-out-button'
 import dynamic from 'next/dynamic'
 import ComposeButton from './compose-button'
 import { api } from '@/trpc/react'
@@ -23,7 +23,7 @@ export default function MailWrapper() {
         <>
             <div className="fixed bottom-4 left-4 z-50">
                 <div className="flex items-center gap-2">
-                    <UserButton />
+                    <SignOutButton />
                     <ThemeToggle />
                     <ComposeButton />
                 </div>

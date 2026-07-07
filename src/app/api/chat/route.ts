@@ -116,7 +116,7 @@ import { CohereClient } from 'cohere-ai';
 import { NextResponse } from "next/server";
 import { OramaManager } from "@/lib/orama";
 import { db } from "@/server/db";
-import { auth } from "@clerk/nextjs/server";
+import { auth } from "@/auth";
 
 const cohere = new CohereClient({
     token: process.env.COHERE_API_KEY!,
@@ -124,7 +124,8 @@ const cohere = new CohereClient({
 
 export async function POST(req: Request) {
     try {
-        const { userId } = await auth();
+        const session = await auth();
+        const userId = session?.user?.id;
         if (!userId) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }

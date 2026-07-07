@@ -1,7 +1,7 @@
 // 'use server';
 "use server";
 
-import { auth } from '@clerk/nextjs/server';
+import { auth } from '@/auth';
 import { headers } from 'next/headers';
 import { google } from 'googleapis';
 import { db } from '@/server/db';
@@ -9,11 +9,12 @@ import { db } from '@/server/db';
 const oauth2Client = new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
-    process.env.GOOGLE_REDIRECT_URI
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}/api/gmail/callback` : process.env.GOOGLE_REDIRECT_URI
 );
 
 export const getGmailAuthUrl = async () => {
-    const { userId } = await auth();
+    const session = await auth();
+    const userId = session?.user?.id;
     console.log(userId)
     if (!userId) throw new Error('User not found');
 

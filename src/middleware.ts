@@ -1,12 +1,16 @@
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
+import { auth } from "@/auth"
 
-const isPublicRoute = createRouteMatcher(['/sign-in(.*)', '/sign-up(.*)', "/api/clerk/webhooks(.*)"
-    , '/api/initial-sync(.*)', '/api/stripe/webhook(.*)'
-])
+const publicRoutes = ['/', '/api/initial-sync', '/api/stripe/webhook']
+const publicPrefixes = ['/api/auth', '/api/gmail']
 
-export default clerkMiddleware(async (auth, req) => {
-    if (!isPublicRoute(req)) {
-        await auth.protect()
+export default auth((req) => {
+    const isLoggedIn = !!req.auth
+    const { pathname } = req.nextUrl
+
+    const isPublic = publicRoutes.includes(pathname) || publicPrefixes.some(prefix => pathname.startsWith(prefix))
+
+    if (!isLoggedIn && !isPublic) {
+        return Response.redirect(new URL('/', req.nextUrl))
     }
 })
 

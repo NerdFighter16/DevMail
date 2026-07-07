@@ -170,10 +170,10 @@ export default function Mail({
 
                         </div>
                         <Separator />
-                        {/* <SideBar isCollapsed={isCollapsed} /> */}
+
                         <SideBar isCollapsed={isCollapsed} />
                         <div className="flex-1"></div>
-                        {/* AskAI */}
+
                         <AskAI isCollapsed={isCollapsed} />
                     </div>
 

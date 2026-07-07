@@ -16,8 +16,15 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
     try {
         // Process embeddings in parallel with database operations
         async function syncToOrama() {
-            const batchSize = 5; // Smaller batch for embeddings to avoid memory issues
+            const batchSize = 1; // Process 1 by 1 to prevent OOM on Render Free Tier
             const batches = [];
+
+            // Query existing emails to skip unnecessary AI embedding generation
+            const existingEmails = await db.email.findMany({
+                where: { id: { in: emails.map(e => e.id) } },
+                select: { id: true }
+            });
+            const existingEmailIds = new Set(existingEmails.map(e => e.id));
 
             // Create batches
             for (let i = 0; i < emails.length; i += batchSize) {
@@ -30,6 +37,11 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
 
                 const embeddingPromises = batch.map(async (email, index) => {
                     try {
+                        if (existingEmailIds.has(email.id)) {
+                            console.log(`[Orama] Skipping already processed email ${email.id}`);
+                            return null;
+                        }
+
                         const body = turndown.turndown(email.body ?? email.bodySnippet ?? '');
                         const payload = `From: ${email.from.name} <${email.from.address}>
                                         To: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}
@@ -37,7 +49,7 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
                                         Body: ${body}
                                         SentAt: ${new Date(email.sentAt).toLocaleString()}`;
 
-                        // Generate embedding
+                        // Generate embedding (High RAM usage)
                         const bodyEmbedding = await getEmbeddings(payload);
 
                         return {
