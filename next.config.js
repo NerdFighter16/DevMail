@@ -11,7 +11,8 @@ const config = {
     typescript: {
         ignoreBuildErrors: true,
     },
-    serverExternalPackages: ['@xenova/transformers'],
+    serverExternalPackages: ['@xenova/transformers', 'onnxruntime-node'],
+    output: 'standalone',
 };
 
 export default config;
