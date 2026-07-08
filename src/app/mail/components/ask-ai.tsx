@@ -210,8 +210,23 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
         <div className='p-4 mb-14'>
             {/* <PremiumBanner /> */}
             <div className="h-4"></div>
-            <motion.div className="flex h-[250px] flex-col items-end justify-end pb-4 border p-4 rounded-lg bg-gray-100 shadow-inner dark:bg-gray-900">
+            <motion.div className="flex h-[250px] flex-col justify-end pb-4 border p-4 rounded-lg bg-gray-100 shadow-inner dark:bg-gray-900 overflow-hidden relative">
                 <div className="max-h-[50vh] overflow-y-scroll w-full flex flex-col gap-2" id='message-container'>
+                    <div className="mb-4">
+                        <div className='flex items-start gap-4'>
+                            <SparklesIcon className='size-6 shrink-0 text-gray-500 mt-0.5' />
+                            <div className="flex-1 min-w-0">
+                                <p className='text-gray-900 dark:text-gray-100 text-[15px] font-medium leading-snug'>Ask AI anything about your emails</p>
+                                <p className='text-gray-500 text-xs dark:text-gray-400 mt-1 line-clamp-2'>Get answers to your questions about your emails</p>
+                            </div>
+                        </div>
+                        <div className="h-2"></div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <span onClick={() => handleQuickInput('What can I ask?')} className='px-2 py-1 bg-gray-800 text-gray-200 rounded-md text-xs cursor-pointer hover:bg-gray-700 transition-colors'>What can I ask?</span>
+                            <span onClick={() => handleQuickInput('When is my next flight?')} className='px-2 py-1 bg-gray-800 text-gray-200 rounded-md text-xs cursor-pointer hover:bg-gray-700 transition-colors'>When is my next flight?</span>
+                            <span onClick={() => handleQuickInput('When is my next meeting?')} className='px-2 py-1 bg-gray-800 text-gray-200 rounded-md text-xs cursor-pointer hover:bg-gray-700 transition-colors'>When is my next meeting?</span>
+                        </div>
+                    </div>
                     <AnimatePresence>
                         {messages.map((message) => (
                             <motion.div
@@ -253,24 +268,7 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
                     </AnimatePresence>
                     <div ref={bottomRef} className="h-1" />
                 </div>
-                {messages.length > 0 && <div className="h-4"></div>}
                 <div className="w-full">
-                    {messages.length === 0 && <div className="mb-4">
-                        <div className='flex items-center gap-4'>
-                            <SparklesIcon className='size-6 text-gray-500' />
-                            <div>
-                                <p className='text-gray-900 dark:text-gray-100'>Ask AI anything about your emails</p>
-                                <p className='text-gray-500 text-xs dark:text-gray-400'>Get answers to your questions about your emails</p>
-                            </div>
-                        </div>
-                        <div className="h-2"></div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <span onClick={() => handleQuickInput('What can I ask?')} className='px-2 py-1 bg-gray-800 text-gray-200 rounded-md text-xs'>What can I ask?</span>
-                            <span onClick={() => handleQuickInput('When is my next flight?')} className='px-2 py-1 bg-gray-800 text-gray-200 rounded-md text-xs'>When is my next flight?</span>
-                            <span onClick={() => handleQuickInput('When is my next meeting?')} className='px-2 py-1 bg-gray-800 text-gray-200 rounded-md text-xs'>When is my next meeting?</span>
-                        </div>
-                    </div>
-                    }
                     <form onSubmit={handleSubmit} className="flex w-full">
                         <input
                             type="text"
