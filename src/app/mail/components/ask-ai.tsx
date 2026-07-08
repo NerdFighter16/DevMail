@@ -160,6 +160,8 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
     const [accountId] = useLocalStorage('accountId', '')
     const [input, setInput] = React.useState('')
     const [messages, setMessages] = React.useState<{ id: string, role: string, content: string }[]>([])
+    const [isLoading, setIsLoading] = React.useState(false)
+    const bottomRef = React.useRef<HTMLDivElement>(null)
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => setInput(e.target.value)
 
@@ -167,10 +169,11 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!input.trim()) return
+        if (!input.trim() || isLoading) return
         const userMsg = { id: Date.now() + '', role: 'user', content: input }
         setMessages(msgs => [...msgs, userMsg])
         setInput('')
+        setIsLoading(true)
         try {
             const res = await fetch('/api/chat', {
                 method: 'POST',
@@ -186,18 +189,21 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
             }
         } catch (error) {
             toast.error('Error contacting AI')
+        } finally {
+            setIsLoading(false)
         }
     }
 
     React.useEffect(() => {
-        const messageContainer = document.getElementById("message-container");
-        if (messageContainer) {
-            messageContainer.scrollTo({
-                top: messageContainer.scrollHeight,
-                behavior: "smooth",
-            });
+        if (messages.length > 0 || isLoading) {
+            // Wait for Framer Motion to update the DOM layout
+            setTimeout(() => {
+                requestAnimationFrame(() => {
+                    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+                });
+            }, 100);
         }
-    }, [messages]);
+    }, [messages, isLoading]);
 
     if (isCollapsed) return null;
     return (
@@ -206,7 +212,7 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
             <div className="h-4"></div>
             <motion.div className="flex h-[250px] flex-col items-end justify-end pb-4 border p-4 rounded-lg bg-gray-100 shadow-inner dark:bg-gray-900">
                 <div className="max-h-[50vh] overflow-y-scroll w-full flex flex-col gap-2" id='message-container'>
-                    <AnimatePresence mode="wait">
+                    <AnimatePresence>
                         {messages.map((message) => (
                             <motion.div
                                 key={message.id}
@@ -215,7 +221,7 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
                                     'self-end text-gray-900 dark:text-gray-100': message.role === 'user',
                                     'self-start bg-blue-500 text-white': message.role === 'assistant',
                                 })}
-                                layoutId={`container-[${messages.length - 1}]`}
+                                layoutId={`container-[${message.id}]`}
                                 transition={{
                                     type: "tween",
                                     ease: "easeOut",
@@ -227,7 +233,25 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
                                 </div>
                             </motion.div>
                         ))}
+                        {isLoading && (
+                            <motion.div
+                                key="loading"
+                                layout="position"
+                                className="z-10 mt-2 max-w-[250px] break-words rounded-2xl bg-gray-200 dark:bg-gray-800 self-start text-gray-500"
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -10 }}
+                                transition={{ type: "tween", ease: "easeOut", duration: 0.2 }}
+                            >
+                                <div className="px-3 py-2 text-[15px] leading-[15px] flex items-center gap-1 justify-center h-[31px]">
+                                    <span className="block w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                                    <span className="block w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                                    <span className="block w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
+                                </div>
+                            </motion.div>
+                        )}
                     </AnimatePresence>
+                    <div ref={bottomRef} className="h-1" />
                 </div>
                 {messages.length > 0 && <div className="h-4"></div>}
                 <div className="w-full">
