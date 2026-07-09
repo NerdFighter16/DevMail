@@ -7,7 +7,7 @@ import { Text } from '@tiptap/extension-text'
 import EditorMenuBar from './editor-menu-bar'
 import { Separator } from '@/components/ui/separator'
 import { Button } from '@/components/ui/button'
-import { api } from '@/trpc/react'
+
 import TagInput from './tag-input'
 import { Input } from '@/components/ui/input'
 import AIComposeButton from './ai-compose-button'

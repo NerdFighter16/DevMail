@@ -3,7 +3,7 @@ import "@/styles/globals.css";
 import { type Metadata } from "next";
 import { Geist } from "next/font/google";
 
-import { TRPCReactProvider } from "@/trpc/react";
+import QueryProvider from "@/components/query-provider";
 
 
 import { ThemeProvider } from "@/components/theme-provider";
@@ -28,12 +28,12 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning className={`${geist.variable}`}>
       <body className="font-sans antialiased">
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-            <TRPCReactProvider>
+            <QueryProvider>
               <KBar>
                 {children}
                 <Toaster />
               </KBar>
-            </TRPCReactProvider>
+            </QueryProvider>
           </ThemeProvider>
         </body>
       </html>

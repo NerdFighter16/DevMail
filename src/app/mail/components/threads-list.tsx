@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
-import { api, type RouterOutputs } from "@/trpc/react"
+
 import { useAtom } from "jotai"
 // import useVim from "./kbar/use-vim"
 // import { useAutoAnimate } from "@formkit/auto-animate/react"

@@ -14,7 +14,8 @@ import { Pencil } from "lucide-react"
 
 import React from 'react'
 import EmailEditor from "./email-editor"
-import { api } from "@/trpc/react"
+import { useMutation } from "@tanstack/react-query"
+import { apiClient } from "@/lib/api"
 import { useLocalStorage } from "usehooks-ts"
 import { toast } from "sonner"
 import { useThread } from "@/hooks/use-thread"
@@ -44,7 +45,7 @@ const ComposeButton = () => {
         };
     }, []);
     const { account } = useThreads();
-    const sendEmail = api.account.sendEmail.useMutation()
+    const sendEmail = useMutation({ mutationFn: apiClient.account.sendEmail })
 
     const handleSend = async (value: string) => {
         // console.log("handling send")

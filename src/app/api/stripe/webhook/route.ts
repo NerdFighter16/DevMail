@@ -56,7 +56,7 @@ export async function POST(request: Request) {
                     return NextResponse.json({ message: "No plan found" }, { status: 200 });
                 }
 
-                const currentPeriodEndTimestamp = subscription.current_period_end;
+                const currentPeriodEndTimestamp = (subscription as any).current_period_end;
                 let currentPeriodEnd: Date | undefined;
 
                 if (typeof currentPeriodEndTimestamp === 'number') {
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
             case "invoice.payment_succeeded": {
                 const invoice = event.data.object as Stripe.Invoice;
 
-                const subscriptionId = invoice.subscription as string;
+                const subscriptionId = (invoice as any).subscription as string;
 
                 if (!subscriptionId) {
                     console.warn("Invoice without subscriptionId processed.");
@@ -124,7 +124,7 @@ export async function POST(request: Request) {
             case 'customer.subscription.updated': {
                 const subscription = event.data.object as Stripe.Subscription;
 
-                const currentPeriodEndTimestamp = subscription.current_period_end;
+                const currentPeriodEndTimestamp = (subscription as any).current_period_end;
                 if (typeof currentPeriodEndTimestamp !== 'number') {
                     console.error('❌ Invalid current_period_end timestamp:', currentPeriodEndTimestamp);
                     return NextResponse.json({ message: "No period end yet" }, { status: 200 });

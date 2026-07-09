@@ -1,7 +1,7 @@
 'use client'
 import Avatar from 'react-avatar';
 import { Letter } from 'react-letter';
-import { api, type RouterOutputs } from '@/trpc/react'
+
 import React from 'react'
 import { useLocalStorage } from 'usehooks-ts'
 import useThreads from '@/hooks/use-threads';
@@ -9,7 +9,17 @@ import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 
 type Props = {
-    email: RouterOutputs['account']['getThreads'][number]['emails'][number]
+    email: {
+        id: string;
+        from: { name?: string | null; address: string };
+        to: { name?: string | null; address: string }[];
+        cc: { name?: string | null; address: string }[];
+        bcc: { name?: string | null; address: string }[];
+        subject: string;
+        body: string;
+        bodySnippet: string;
+        sentAt: Date;
+    }
 }
 
 const EmailDisplay = ({ email }: Props) => {

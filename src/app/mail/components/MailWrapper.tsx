@@ -3,7 +3,8 @@
 import SignOutButton from '@/components/sign-out-button'
 import dynamic from 'next/dynamic'
 import ComposeButton from './compose-button'
-import { api } from '@/trpc/react'
+import { useMutation } from '@tanstack/react-query'
+import { apiClient } from '@/lib/api'
 import { useLocalStorage } from 'usehooks-ts'
 import React from 'react'
 import { toast } from 'sonner'
@@ -12,7 +13,8 @@ const Mail = dynamic(() => import('./mail'), { ssr: false })
 import { ThemeToggle } from '@/components/theme-toggle'
 export default function MailWrapper() {
     const [accountId] = useLocalStorage('accountId', '')
-    const syncAccount = api.account.syncAccount.useMutation({
+    const syncAccount = useMutation({
+        mutationFn: apiClient.account.syncAccount,
         onMutate: () => {
             toast.info('Syncing emails...', { id: 'sync-toast' })
         },

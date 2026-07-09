@@ -1,9 +1,13 @@
 import { useLocalStorage } from "usehooks-ts";
-import { api } from "@/trpc/react";
+import { useQuery } from '@tanstack/react-query';
+import { apiClient } from "@/lib/api";
 
 
 const useThreads = () => {
-    const { data: accounts } = api.account.getAccounts.useQuery();
+    const { data: accounts } = useQuery({
+        queryKey: ['accounts'],
+        queryFn: apiClient.account.getAccounts,
+    });
 
     const [accountId] = useLocalStorage('accountId', '');
     const [tab] = useLocalStorage('normalhuman-tab', 'inbox');
@@ -13,14 +17,13 @@ const useThreads = () => {
         data: threads,
         isFetching,
         refetch,
-    } = api.account.getThreads.useQuery(
-        { accountId, tab, done },
-        {
-            enabled: !!accountId && !!tab,
-            placeholderData: [],
-            refetchInterval: 5000,
-        }
-    );
+    } = useQuery({
+        queryKey: ['threads', accountId, tab, done],
+        queryFn: () => apiClient.account.getThreads({ accountId, tab, done }),
+        enabled: !!accountId && !!tab,
+        placeholderData: [],
+        refetchInterval: 5000,
+    });
 
     return {
         threads,

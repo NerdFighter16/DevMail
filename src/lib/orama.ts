@@ -2,7 +2,7 @@ import { create, insert, search, save, load, type AnyOrama, remove } from "@oram
 import { persist, restore } from "@orama/plugin-data-persistence";
 import { db } from "@/server/db";
 import { getEmbeddings } from "@/lib/embeddings";
-import { accountRouter } from "@/server/api/routers/account";
+
 export class OramaManager {
     // @ts-ignore
     private orama: AnyOrama;
