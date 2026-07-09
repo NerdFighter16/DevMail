@@ -50,19 +50,8 @@ ENV AUTH_TRUST_HOST=true
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
-# Copy public directory for static assets
-COPY --from=builder /app/public ./public
-
-# Copy the pre-built Next.js standalone output
-COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-
-# Copy Prisma binaries needed for production runtime
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.prisma ./node_modules/.prisma
-
-# Next.js standalone ignores serverExternalPackages, so we must manually copy the AI packages
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@xenova ./node_modules/@xenova
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/onnxruntime-node ./node_modules/onnxruntime-node
+# Copy all files from builder (node_modules, .next, public, etc.)
+COPY --from=builder --chown=nextjs:nodejs /app ./
 
 # Help Node.js dlopen() find the native .so files for onnxruntime
 ENV LD_LIBRARY_PATH="/app/node_modules/@xenova/transformers/node_modules/onnxruntime-node/bin/napi-v3/linux/x64:/app/node_modules/onnxruntime-node/bin/napi-v6/linux/x64:${LD_LIBRARY_PATH:-}"
@@ -70,5 +59,5 @@ ENV LD_LIBRARY_PATH="/app/node_modules/@xenova/transformers/node_modules/onnxrun
 USER nextjs
 EXPOSE 3000
 
-# Start the standalone server (massively reduces image size)
-CMD ["node", "server.js"]
+# Start standard Next.js server (much more stable with native dependencies)
+CMD ["npm", "run", "start"]
