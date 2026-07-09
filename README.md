@@ -9,7 +9,6 @@ A modern, AI-powered email client built with Next.js App Router, Prisma, and Pos
 - **AI Chatbot & Semantic Search**: Ask questions about your emails! Uses `@orama/orama` for local in-browser vector embeddings and semantic search, combined with `@ai-sdk/openai`.
 - **Rich Text Editor**: Reply and compose emails directly using an integrated Tiptap-based rich text editor.
 - **AI Smart Compose**: Generate intelligent replies and auto-complete sentences using `Cmd + J`.
-- **Stripe Subscriptions**: Built-in Stripe integration for Pro limits (Premium plan unlocks unlimited credits).
 - **Beautiful UI**: Built with Tailwind CSS, shadcn/ui, and Framer Motion for a stunning, responsive experience.
 
 ## 🛠️ Tech Stack
@@ -21,7 +20,6 @@ A modern, AI-powered email client built with Next.js App Router, Prisma, and Pos
 - **State Management**: `@tanstack/react-query` & `jotai`
 - **Vector Search**: [Orama](https://oramasearch.com/)
 - **AI Integration**: Vercel AI SDK, Cohere, ONNX runtime (`@xenova/transformers`)
-- **Payments**: Stripe
 - **Styling**: Tailwind CSS, shadcn/ui, Radix UI
 
 ## 🚀 Getting Started
@@ -31,7 +29,6 @@ A modern, AI-powered email client built with Next.js App Router, Prisma, and Pos
 - Node.js 20+
 - PostgreSQL database
 - Google Cloud Console Project (with Gmail API enabled)
-- Stripe Account (Optional, for premium features)
 - OpenAI API Key (For AI generation)
 
 ### Installation
@@ -63,11 +60,6 @@ A modern, AI-powered email client built with Next.js App Router, Prisma, and Pos
 
    # AI Integration
    OPENAI_API_KEY="sk-..."
-
-   # Stripe (Optional)
-   STRIPE_SECRET_KEY="sk_test_..."
-   STRIPE_WEBHOOK_SECRET="whsec_..."
-   NEXT_PUBLIC_URL="http://localhost:3000"
    ```
 
 4. **Initialize the Database**
@@ -91,13 +83,6 @@ A multi-stage `Dockerfile` is included and optimized for production, specificall
 docker compose up --build
 ```
 *Note: Ensure your `DATABASE_URL` in the docker environment points to a reachable Postgres instance (e.g., `host.docker.internal` if testing locally).*
-
-## 🔒 Stripe Webhook Setup
-To test Stripe webhooks locally during development, use the Stripe CLI:
-```bash
-stripe listen --forward-to localhost:3000/api/stripe/webhook
-```
-Take the webhook secret provided by the CLI and update your `.env` file.
 
 ## 📝 License
 
