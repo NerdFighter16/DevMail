@@ -210,7 +210,7 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
         <div className='p-4 mb-14'>
             {/* <PremiumBanner /> */}
             <div className="h-4"></div>
-            <motion.div className="flex h-[250px] flex-col justify-end pb-4 border p-4 rounded-lg bg-card shadow-inner overflow-hidden relative">
+            <motion.div className="flex h-[350px] flex-col justify-between pb-4 border p-4 rounded-lg bg-card shadow-inner overflow-hidden relative">
                 <div className="max-h-[50vh] overflow-y-scroll w-full flex flex-col gap-2" id='message-container'>
                     <div className="mb-4">
                         <div className='flex items-start gap-4'>
