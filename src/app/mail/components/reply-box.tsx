@@ -82,6 +82,7 @@ const Component = ({ replyDetails, accountId, threadId }: {
             to={toValues.map(to => to.value)}
             handleSend={handleSend}
             isSending={sendEmail.isPending}
+            isInline={true}
         />
     )
 }

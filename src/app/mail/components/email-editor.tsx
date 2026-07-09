@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import AIComposeButton from './ai-compose-button'
 import { generate } from "./action2"
 import { readStreamableValue } from "ai/rsc"
+import { cn } from '@/lib/utils'
 
 type EmailEditorProps = {
     toValues: { label: string, value: string }[];
@@ -31,12 +32,13 @@ type EmailEditorProps = {
     isSending: boolean;
 
     defaultToolbarExpand?: boolean;
+    isInline?: boolean;
 }
 
 
 
 const EmailEditor = ({
-    toValues, ccValues, subject, setSubject, to, handleSend, isSending, setCcValues, setToValues, defaultToolbarExpand
+    toValues, ccValues, subject, setSubject, to, handleSend, isSending, setCcValues, setToValues, defaultToolbarExpand, isInline
 }: EmailEditorProps) => {
     const [value, setValue] = React.useState<string>('')
     const [expanded, setExpanded] = React.useState(defaultToolbarExpand)
@@ -95,8 +97,8 @@ const EmailEditor = ({
         editor?.commands?.insertContent(token)
     }
     return (
-        <div>
-            <div className="flex p-4 py-2 border-b">
+        <div className={cn(!isInline && 'h-[calc(100vh-200px)] flex flex-col')}>
+            <div className="flex p-4 py-2 border-b bg-card">
                 {editor && <EditorMenuBar editor={editor} />}
             </div>
             <div className="p-4 pb-0 space-y-2">
@@ -122,10 +124,10 @@ const EmailEditor = ({
                     />
                 </div>
             </div>
-            <div className='prose w-full px-4 text-left'>
-                <EditorContent editor={editor} value={value} />
+            <div className={cn('prose w-full px-4 text-left', !isInline && 'flex-1 overflow-y-auto')}>
+                <EditorContent editor={editor} value={value} className={cn(!isInline && 'h-full')} />
             </div>
-            <Separator />
+            <Separator className="mt-auto" />
             <div className="py-3 px-4 flex items-center justify-between">
                 <span className="text-sm">
                     Tip: Press{" "}
