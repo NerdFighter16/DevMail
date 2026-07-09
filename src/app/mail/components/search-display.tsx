@@ -3,7 +3,8 @@ import DOMPurify from 'dompurify';
 import { useAtom } from 'jotai'
 import React from 'react'
 import { isSearchingAtom, searchValueAtom } from './search-bar'
-import { api } from '@/trpc/react'
+import { useMutation } from '@tanstack/react-query'
+import { apiClient } from '@/lib/api'
 import { useDebounceValue, useLocalStorage } from 'usehooks-ts'
 import useThreads from '@/hooks/use-threads';
 import { useThread } from '@/hooks/use-thread';
@@ -14,7 +15,7 @@ const SearchDisplay = () => {
     const [searchValue, setSearchValue] = useAtom(searchValueAtom)
     const [isSearching, setIsSearching] = useAtom(isSearchingAtom)
     const [_, setThreadId] = useThread()
-    const search = api.account.searchEmails.useMutation()
+    const search = useMutation({ mutationFn: apiClient.account.searchEmails })
 
 
     const [debouncedSearch] = useDebounceValue(searchValue, 500)

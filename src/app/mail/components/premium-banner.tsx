@@ -2,7 +2,7 @@
 import { motion } from 'framer-motion'
 import React from 'react'
 import { StripeButton } from './stripe-button'
-import { api } from '@/trpc/react'
+
 import { FREE_CREDITS_PER_DAY } from '@/constants'
 import { getSubscriptionStatus } from '@/lib/stripe-action'
 

@@ -11,7 +11,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import { api, type RouterOutputs } from "@/trpc/react"
+import { useQuery } from "@tanstack/react-query"
+import { apiClient } from "@/lib/api"
 import { useLocalStorage } from "usehooks-ts"
 import { Plus } from "lucide-react"
 
@@ -24,7 +25,10 @@ interface AccountSwitcherProps {
 export function AccountSwitcher({
     isCollapsed
 }: AccountSwitcherProps) {
-    const { data: accounts } = api.account.getAccounts.useQuery()
+    const { data: accounts } = useQuery({
+        queryKey: ['accounts'],
+        queryFn: apiClient.account.getAccounts,
+    })
     console.log(accounts)
     const [accountId, setAccountId] = useLocalStorage('accountId', '')
     //so that on opening or closing the same email remains persistent

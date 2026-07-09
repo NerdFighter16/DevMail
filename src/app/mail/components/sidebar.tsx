@@ -16,7 +16,8 @@ import {
 } from "lucide-react"
 import { usePathname } from 'next/navigation'
 import { useLocalStorage } from 'usehooks-ts'
-import { api } from '@/trpc/react'
+import { useQuery } from "@tanstack/react-query"
+import { apiClient } from "@/lib/api"
 type Props = { isCollapsed: boolean }
 
 const SideBar = ({ isCollapsed }: Props) => {
@@ -24,10 +25,13 @@ const SideBar = ({ isCollapsed }: Props) => {
     const [tab] = useLocalStorage("normalhuman-tab", "inbox")
     const [accountId] = useLocalStorage("accountId", "")
     const refetchInterval = 5000
-    const { data: inboxThreads } = api.account.getNumThreads.useQuery({
-        accountId,
-        tab: "inbox"
-    }, { enabled: !!accountId && !!tab, refetchInterval })
+    
+    const { data: inboxThreads } = useQuery({
+        queryKey: ['numThreads', accountId, 'inbox'],
+        queryFn: () => apiClient.account.getNumThreads({ accountId, tab: "inbox" }),
+        enabled: !!accountId && !!tab,
+        refetchInterval
+    })
 
     // const { data: draftsThreads } = api.account.getNumThreads.useQuery({
     //     accountId,
@@ -35,10 +39,12 @@ const SideBar = ({ isCollapsed }: Props) => {
     // }, { enabled: !!accountId && !!tab, refetchInterval })
 
 
-    const { data: sentThreads } = api.account.getNumThreads.useQuery({
-        accountId,
-        tab: "sent"
-    }, { enabled: !!accountId && !!tab, refetchInterval })
+    const { data: sentThreads } = useQuery({
+        queryKey: ['numThreads', accountId, 'sent'],
+        queryFn: () => apiClient.account.getNumThreads({ accountId, tab: "sent" }),
+        enabled: !!accountId && !!tab,
+        refetchInterval
+    })
 
     // console.log(inboxThreads, draftsThreads, sentThreads)
 

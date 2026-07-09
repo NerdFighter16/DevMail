@@ -2,7 +2,8 @@ import React from 'react'
 import EmailEditor from './email-editor'
 import useThreads from '@/hooks/use-threads'
 import { useThread } from '@/hooks/use-thread'
-import { api, type RouterOutputs } from '@/trpc/react'
+import { useMutation } from '@tanstack/react-query'
+import { apiClient } from '@/lib/api'
 import { toast } from 'sonner'
 
 const ReplyBox = () => {
@@ -26,11 +27,11 @@ const ReplyBox = () => {
         let targetEmail;
 
         if (isSentThread) {
-            targetEmail = thread.emails[thread.emails.length - 1];
+            const targetEmail = thread.emails[thread.emails.length - 1] as any;
             if (!targetEmail) return null;
             return {
-                to: targetEmail.to.map(to => ({ name: to.name, address: to.address })),
-                cc: targetEmail.cc.map(cc => ({ name: cc.name, address: cc.address })),
+                to: targetEmail.to.map((to: any) => ({ name: to.name, address: to.address })),
+                cc: targetEmail.cc.map((cc: any) => ({ name: cc.name, address: cc.address })),
                 from: { name: account.name, address: account.emailAdress },
                 subject: targetEmail.subject.startsWith('Re:') ? targetEmail.subject : `Re: ${targetEmail.subject}`,
                 inReplyTo: targetEmail.internetMessageId,
@@ -38,7 +39,7 @@ const ReplyBox = () => {
         } else {
             const lastExternalEmail = [...thread.emails]
                 .reverse()
-                .find(email => email.from.address !== account.emailAdress);
+                .find(email => email.from.address !== account.emailAdress) as any;
 
             if (!lastExternalEmail) return null;
 
@@ -110,7 +111,7 @@ const Component = ({ replyDetails, accountId, threadId }: {
         replyDetails.cc.map(cc => ({ label: cc.address ?? cc.name, value: cc.address }))
     )
 
-    const sendEmail = api.account.sendEmail.useMutation();
+    const sendEmail = useMutation({ mutationFn: apiClient.account.sendEmail });
     const handleSend = async (value: string) => {
         if (!replyDetails || !accountId || !threadId) return;
         sendEmail.mutate({

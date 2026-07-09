@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import Avatar from 'react-avatar';
 import Select from 'react-select';
 import { useLocalStorage } from 'usehooks-ts';
-import { api } from '@/trpc/react';
+import { useQuery } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api';
 type TagInputProps = {
     placeholder: string;
     label: string;
@@ -20,10 +21,11 @@ const TagInput: React.FC<TagInputProps> = ({ label, onChange, placeholder, value
     const [input, setInput] = useState('');
     const [accountId] = useLocalStorage('accountId', '');
 
-    // const { data: suggestions } = api.account.getEmailSuggestions.useQuery({
-    //     accountId' }
-
-    const { data: suggestions } = api.account.getEmailSuggestions.useQuery({ accountId });
+    const { data: suggestions } = useQuery({
+        queryKey: ['emailSuggestions', accountId],
+        queryFn: () => apiClient.account.getEmailSuggestions({ accountId }),
+        enabled: !!accountId
+    });
     if (!suggestions) return null;
 
 

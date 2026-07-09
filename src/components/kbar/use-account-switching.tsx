@@ -1,10 +1,14 @@
-import { api } from '@/trpc/react'
+import { useQuery } from '@tanstack/react-query'
+import { apiClient } from '@/lib/api'
 import { useRegisterActions } from 'kbar'
 import React from 'react'
 import { useLocalStorage } from 'usehooks-ts'
 
 const useAccountSwitching = () => {
-    const { data: accounts } = api.account.getAccounts.useQuery()
+    const { data: accounts } = useQuery({
+        queryKey: ['accounts'],
+        queryFn: apiClient.account.getAccounts,
+    })
 
     // Create some fake data for demonstration purposes
     const mainAction = [{
