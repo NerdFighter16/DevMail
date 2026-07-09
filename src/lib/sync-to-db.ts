@@ -276,7 +276,7 @@ async function upsertEmail(email: EmailMessage, index: number, accountId: string
                 threadFolderType = 'draft'; // Set to draft, but continue checking for inbox
             }
         }
-        await db.thread.update({
+        await db.thread.updateMany({
             where: { id: thread.id },
             data: {
                 draftStatus: threadFolderType === 'draft',

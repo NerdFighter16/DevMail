@@ -68,7 +68,7 @@ export function ThreadDisplay() {
 
     return (
         <div className="flex flex-col h-screen overflow-y-auto">
-            <div className="flex items-center p-2">
+            {/* <div className="flex items-center p-2">
                 <div className="flex items-center gap-2">
                     <Tooltip>
                         <TooltipTrigger asChild>
@@ -203,7 +203,7 @@ export function ThreadDisplay() {
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
-            <Separator />
+            <Separator /> */}
             {isSearching ? <SearchDisplay /> : <>
 
                 {thread ? (
@@ -242,7 +242,6 @@ export function ThreadDisplay() {
                         </div>
                         <div className="flex-1"></div>
                         <Separator className="mt-auto" />
-                        {/* <ReplyBox /> */}
                         <ReplyBox />
                     </div>
                 ) : (

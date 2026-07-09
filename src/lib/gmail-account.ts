@@ -2,6 +2,7 @@ import { google } from 'googleapis';
 import { db } from '@/server/db';
 import type { EmailMessage, EmailAddress, EmailAttachment } from '@/lib/types';
 import { syncEmailsToDatabase } from './sync-to-db';
+import { pruneOldEmails } from './prune-emails';
 
 class GmailAccount {
     private token: string;
@@ -163,6 +164,8 @@ class GmailAccount {
             ////////////
             try {
                 await syncEmailsToDatabase(allEmails, account.id);
+                // After syncing, prune old emails to save space (older than 5 days)
+                await pruneOldEmails(account.id, 3);
             } catch (error) {
                 console.error('Error syncing emails to database:', error);
             }

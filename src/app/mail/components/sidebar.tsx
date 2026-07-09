@@ -29,10 +29,11 @@ const SideBar = ({ isCollapsed }: Props) => {
         tab: "inbox"
     }, { enabled: !!accountId && !!tab, refetchInterval })
 
-    const { data: draftsThreads } = api.account.getNumThreads.useQuery({
-        accountId,
-        tab: "drafts"
-    }, { enabled: !!accountId && !!tab, refetchInterval })
+    // const { data: draftsThreads } = api.account.getNumThreads.useQuery({
+    //     accountId,
+    //     tab: "drafts"
+    // }, { enabled: !!accountId && !!tab, refetchInterval })
+
 
     const { data: sentThreads } = api.account.getNumThreads.useQuery({
         accountId,
@@ -55,12 +56,12 @@ const SideBar = ({ isCollapsed }: Props) => {
                         icon: Inbox,
                         variant: tab === "inbox" ? "default" : "ghost",
                     },
-                    {
-                        title: "Drafts",
-                        label: draftsThreads?.toString() || "0",
-                        icon: File,
-                        variant: tab === "drafts" ? "default" : "ghost",
-                    },
+                    // {
+                    //     title: "Drafts",
+                    //     label: draftsThreads?.toString() || "0",
+                    //     icon: File,
+                    //     variant: tab === "drafts" ? "default" : "ghost",
+                    // },
                     {
                         title: "Sent",
                         label: sentThreads?.toString() || "0",

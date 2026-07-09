@@ -190,7 +190,7 @@ export default function Mail({
                         <div className="flex flex-col h-screen overflow-y-auto">
                             <div className="flex items-center px-4 py-2">
                                 <h1 className="text-xl font-bold">Inbox</h1>
-                                <TabsList className="ml-auto">
+                                {/* <TabsList className="ml-auto">
                                     <TabsTrigger
                                         value="inbox"
                                         className="text-zinc-600 dark:text-zinc-200"
@@ -203,16 +203,16 @@ export default function Mail({
                                     >
                                         Done
                                     </TabsTrigger>
-                                </TabsList>
+                                </TabsList> */}
                             </div>
                             <Separator />
                             <SearchBar />
                             <TabsContent value="inbox" className="m-0">
                                 <ThreadList />
                             </TabsContent>
-                            <TabsContent value="done" className="m-0">
+                            {/* <TabsContent value="done" className="m-0">
                                 <ThreadList />
-                            </TabsContent></div>
+                            </TabsContent> */}</div>
 
                     </Tabs>
                 </ResizablePanel>

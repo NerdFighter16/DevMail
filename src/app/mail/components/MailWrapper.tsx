@@ -6,12 +6,23 @@ import ComposeButton from './compose-button'
 import { api } from '@/trpc/react'
 import { useLocalStorage } from 'usehooks-ts'
 import React from 'react'
+import { toast } from 'sonner'
 
 const Mail = dynamic(() => import('./mail'), { ssr: false })
 import { ThemeToggle } from '@/components/theme-toggle'
 export default function MailWrapper() {
     const [accountId] = useLocalStorage('accountId', '')
-    const syncAccount = api.account.syncAccount.useMutation()
+    const syncAccount = api.account.syncAccount.useMutation({
+        onMutate: () => {
+            toast.info('Syncing emails...', { id: 'sync-toast' })
+        },
+        onSuccess: () => {
+            toast.success('Sync complete!', { id: 'sync-toast' })
+        },
+        onError: (error) => {
+            toast.error(`Sync failed: ${error.message}`, { id: 'sync-toast' })
+        }
+    })
 
     React.useEffect(() => {
         if (accountId) {

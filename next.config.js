@@ -12,7 +12,6 @@ const config = {
         ignoreBuildErrors: true,
     },
     serverExternalPackages: ['@xenova/transformers', 'onnxruntime-node'],
-    output: 'standalone',
 };
 
 export default config;

@@ -32,8 +32,8 @@ const TagInput: React.FC<TagInputProps> = ({ label, onChange, placeholder, value
         value: suggestion.address,
     }));
     console.log(suggestions)
-    return <div className="border rounded-md flex items-center">
-        < span className='ml-3 text-sm text-gray-500' > {label}</span >
+    return <div className="border rounded-md flex items-center bg-background">
+        <span className='ml-3 text-sm text-gray-500' >{label}</span>
         <Select
 
             value={value}
@@ -53,13 +53,31 @@ const TagInput: React.FC<TagInputProps> = ({ label, onChange, placeholder, value
             )}
             classNames={{
                 control: () => {
-                    return '!border-none !outline-none !ring-0 !shadow-none focus:border-none focus:outline-none focus:ring-0 focus:shadow-none dark:bg-transparent'
+                    return '!border-none !outline-none !ring-0 !shadow-none focus:border-none focus:outline-none focus:ring-0 focus:shadow-none dark:!bg-transparent'
                 },
                 multiValue: () => {
-                    return 'dark:!bg-gray-700'
+                    return '!bg-secondary'
                 },
                 multiValueLabel: () => {
-                    return 'dark:text-white dark:bg-gray-700 rounded-md'
+                    return '!text-secondary-foreground !bg-secondary rounded-md'
+                },
+                multiValueRemove: () => {
+                    return 'hover:!bg-destructive hover:!text-destructive-foreground'
+                },
+                menu: () => {
+                    return '!bg-popover !border !border-border !shadow-md'
+                },
+                option: (state) => {
+                    return `cursor-pointer !text-popover-foreground ${state.isFocused ? '!bg-accent !text-accent-foreground' : '!bg-transparent'}`
+                },
+                input: () => {
+                    return '!text-foreground'
+                },
+                placeholder: () => {
+                    return '!text-muted-foreground'
+                },
+                singleValue: () => {
+                    return '!text-foreground'
                 }
             }}
             classNamePrefix="select"

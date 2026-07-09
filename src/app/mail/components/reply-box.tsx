@@ -7,34 +7,97 @@ import { toast } from 'sonner'
 
 const ReplyBox = () => {
     const [threadId] = useThread()
-    const { accountId } = useThreads()
+    const { accountId, account, threads } = useThreads()
+    const thread = threads?.find(t => t.id === threadId)
 
-    const { data: replyDetails, error } = api.account.getReplyDetails.useQuery(
-        {
-            accountId: accountId!,
-            threadId: threadId!,
-            replyType: 'reply'
-        },
-        {
-            enabled: Boolean(accountId && threadId)
+    React.useEffect(() => {
+        if (threadId) {
+            setReplyType('reply')
         }
-    )
+    }, [threadId])
 
-    if (error) {
-        console.error("Error loading reply details:", error);
+    const [replyType, setReplyType] = React.useState<'reply' | 'replyAll'>('reply')
+
+    const replyDetails = React.useMemo(() => {
+        if (!thread || !account) return null;
+
+        const isSentThread = thread.emails.every(email => email.from.address === account.emailAdress);
+        
+        let targetEmail;
+
+        if (isSentThread) {
+            targetEmail = thread.emails[thread.emails.length - 1];
+            if (!targetEmail) return null;
+            return {
+                to: targetEmail.to.map(to => ({ name: to.name, address: to.address })),
+                cc: targetEmail.cc.map(cc => ({ name: cc.name, address: cc.address })),
+                from: { name: account.name, address: account.emailAdress },
+                subject: targetEmail.subject.startsWith('Re:') ? targetEmail.subject : `Re: ${targetEmail.subject}`,
+                inReplyTo: targetEmail.internetMessageId,
+            };
+        } else {
+            const lastExternalEmail = [...thread.emails]
+                .reverse()
+                .find(email => email.from.address !== account.emailAdress);
+
+            if (!lastExternalEmail) return null;
+
+            const allRecipients = new Set([
+                ...thread.emails.flatMap(e => [
+                    e.from,
+                    ...e.to,
+                    ...e.cc,
+                ]).map(r => r.address),
+            ]);
+
+            if (replyType === 'reply') {
+                return {
+                    to: [{ name: lastExternalEmail.from.name, address: lastExternalEmail.from.address }],
+                    cc: [],
+                    from: { name: account.name, address: account.emailAdress },
+                    subject: lastExternalEmail.subject.startsWith('Re:') ? lastExternalEmail.subject : `Re: ${lastExternalEmail.subject}`,
+                    inReplyTo: lastExternalEmail.internetMessageId,
+                };
+            } else if (replyType === 'replyAll') {
+                const toRecipients = Array.from(allRecipients).filter(addr => addr !== account.emailAdress && addr !== lastExternalEmail.from.address);
+                const ccRecipients = thread.emails.flatMap(e => e.cc);
+
+                return {
+                    to: [
+                        { name: lastExternalEmail.from.name, address: lastExternalEmail.from.address },
+                        ...toRecipients.map(addr => ({ name: '', address: addr }))
+                    ],
+                    cc: ccRecipients.map(cc => ({ name: cc.name, address: cc.address })),
+                    from: { name: account.name, address: account.emailAdress },
+                    subject: lastExternalEmail.subject.startsWith('Re:') ? lastExternalEmail.subject : `Re: ${lastExternalEmail.subject}`,
+                    inReplyTo: lastExternalEmail.internetMessageId,
+                };
+            }
+        }
         return null;
-    }
+    }, [thread, account, replyType]);
 
     if (!replyDetails) return null;
     return <Component replyDetails={replyDetails} accountId={accountId!} threadId={threadId!} />
 }
 
 const Component = ({ replyDetails, accountId, threadId }: {
-    replyDetails: NonNullable<RouterOutputs['account']['getReplyDetails']>,
+    replyDetails: {
+        to: { name: string | null; address: string }[];
+        cc: { name: string | null; address: string }[];
+        from: { name: string; address: string };
+        subject: string;
+        inReplyTo: string | null;
+    },
     accountId: string,
     threadId: string
 }) => {
-    // Use functional initial state to prevent re-computation
+    React.useEffect(() => {
+        setSubject(replyDetails.subject.startsWith('Re:') ? replyDetails.subject : `Re: ${replyDetails.subject}`)
+        setToValues(replyDetails.to.map(to => ({ label: to.address ?? to.name, value: to.address })))
+        setCcValues(replyDetails.cc.map(cc => ({ label: cc.address ?? cc.name, value: cc.address })))
+    }, [replyDetails])
+
     const [subject, setSubject] = React.useState(() =>
         replyDetails.subject.startsWith('Re:') ? replyDetails.subject : `Re: ${replyDetails.subject}`
     );
@@ -82,6 +145,7 @@ const Component = ({ replyDetails, accountId, threadId }: {
             to={toValues.map(to => to.value)}
             handleSend={handleSend}
             isSending={sendEmail.isPending}
+            isInline={true}
         />
     )
 }
