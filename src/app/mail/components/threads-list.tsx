@@ -51,7 +51,7 @@ export function ThreadList() {
                                 id={`thread-${item.id}`}
                                 key={item.id}
                                 className={cn(
-                                    "flex flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-all relative  hover:bg-blue-200 dark:hover:bg-blue-700",
+                                    "flex flex-col items-start gap-2 rounded-lg border p-3 text-left text-sm transition-all relative hover:bg-accent/50",
                                     // visualMode &&
                                     // selectedThreadIds.includes(item.id) &&
                                     // threadId === item.id

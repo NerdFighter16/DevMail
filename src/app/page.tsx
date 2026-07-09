@@ -5,23 +5,26 @@
 import { Button } from "@/components/ui/button"
 import LinkAccountButton from "@/components/link-account-button"
 import { signIn } from "@/auth"
+import LandingHero from "@/components/landing-hero"
 
 export default async function Home() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-b from-[#2e026d] to-[#15162c] text-white">
-      <h1 className="text-5xl font-extrabold tracking-tight sm:text-[5rem] mb-8">
-        DevMail
-      </h1>
+    <LandingHero>
       <form
         action={async () => {
           "use server"
           await signIn("google", { redirectTo: "/mail" })
         }}
+        className="w-full"
       >
-        <Button type="submit" size="lg" className="bg-white text-black hover:bg-gray-200">
+        <Button 
+          type="submit" 
+          size="lg" 
+          className="w-full text-lg h-14 bg-primary text-primary-foreground hover:bg-primary/90 hover:scale-105 transition-all shadow-xl shadow-primary/30 font-semibold rounded-full px-8"
+        >
           Sign In with Google
         </Button>
       </form>
-    </div>
+    </LandingHero>
   )
 }

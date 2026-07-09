@@ -210,7 +210,7 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
         <div className='p-4 mb-14'>
             {/* <PremiumBanner /> */}
             <div className="h-4"></div>
-            <motion.div className="flex h-[250px] flex-col justify-end pb-4 border p-4 rounded-lg bg-gray-100 shadow-inner dark:bg-gray-900 overflow-hidden relative">
+            <motion.div className="flex h-[250px] flex-col justify-end pb-4 border p-4 rounded-lg bg-card shadow-inner overflow-hidden relative">
                 <div className="max-h-[50vh] overflow-y-scroll w-full flex flex-col gap-2" id='message-container'>
                     <div className="mb-4">
                         <div className='flex items-start gap-4'>
@@ -222,9 +222,9 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
                         </div>
                         <div className="h-2"></div>
                         <div className="flex items-center gap-2 flex-wrap">
-                            <span onClick={() => handleQuickInput('What can I ask?')} className='px-2 py-1 bg-gray-800 text-gray-200 rounded-md text-xs cursor-pointer hover:bg-gray-700 transition-colors'>What can I ask?</span>
-                            <span onClick={() => handleQuickInput('When is my next flight?')} className='px-2 py-1 bg-gray-800 text-gray-200 rounded-md text-xs cursor-pointer hover:bg-gray-700 transition-colors'>When is my next flight?</span>
-                            <span onClick={() => handleQuickInput('When is my next meeting?')} className='px-2 py-1 bg-gray-800 text-gray-200 rounded-md text-xs cursor-pointer hover:bg-gray-700 transition-colors'>When is my next meeting?</span>
+                            <span onClick={() => handleQuickInput('What can I ask?')} className='px-2 py-1 bg-accent text-accent-foreground rounded-md text-xs cursor-pointer hover:bg-accent/80 transition-colors'>What can I ask?</span>
+                            <span onClick={() => handleQuickInput('When is my next flight?')} className='px-2 py-1 bg-accent text-accent-foreground rounded-md text-xs cursor-pointer hover:bg-accent/80 transition-colors'>When is my next flight?</span>
+                            <span onClick={() => handleQuickInput('When is my next meeting?')} className='px-2 py-1 bg-accent text-accent-foreground rounded-md text-xs cursor-pointer hover:bg-accent/80 transition-colors'>When is my next meeting?</span>
                         </div>
                     </div>
                     <AnimatePresence>
@@ -232,9 +232,9 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
                             <motion.div
                                 key={message.id}
                                 layout="position"
-                                className={cn("z-10 mt-2 max-w-[250px] break-words rounded-2xl bg-gray-200 dark:bg-gray-800", {
-                                    'self-end text-gray-900 dark:text-gray-100': message.role === 'user',
-                                    'self-start bg-blue-500 text-white': message.role === 'assistant',
+                                className={cn("z-10 mt-2 max-w-[250px] break-words rounded-2xl", {
+                                    'self-end bg-accent text-accent-foreground': message.role === 'user',
+                                    'self-start bg-primary text-primary-foreground': message.role === 'assistant',
                                 })}
                                 layoutId={`container-[${message.id}]`}
                                 transition={{
@@ -252,7 +252,7 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
                             <motion.div
                                 key="loading"
                                 layout="position"
-                                className="z-10 mt-2 max-w-[250px] break-words rounded-2xl bg-gray-200 dark:bg-gray-800 self-start text-gray-500"
+                                className="z-10 mt-2 max-w-[250px] break-words rounded-2xl bg-accent text-accent-foreground self-start"
                                 initial={{ opacity: 0, y: 10 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 exit={{ opacity: 0, y: -10 }}
@@ -274,17 +274,14 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
                             type="text"
                             onChange={handleInputChange}
                             value={input}
-                            className="py- relative h-9 placeholder:text-[13px] flex-grow rounded-full border border-gray-200 bg-white px-3 text-[15px] outline-none placeholder:text-gray-400 focus-visible:ring-0 focus-visible:ring-blue-500/20 focus-visible:ring-offset-1
-            dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-400 dark:focus-visible:ring-blue-500/20 dark:focus-visible:ring-offset-1 dark:focus-visible:ring-offset-gray-700
-            "
+                            className="py- relative h-9 placeholder:text-[13px] flex-grow rounded-full border bg-background px-3 text-[15px] outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1"
                             placeholder="Ask AI anything about your emails"
                         />
                         <button
                             type="submit"
-                            className="ml-2 flex h-9 w-9 items-center justify-center rounded-full bg-gray-200
-            dark:bg-gray-800"
+                            className="ml-2 flex h-9 w-9 items-center justify-center rounded-full bg-accent hover:bg-accent/80 transition-colors"
                         >
-                            <Send className="size-4 text-gray-500 dark:text-gray-300" />
+                            <Send className="size-4 text-accent-foreground" />
                         </button>
                     </form>
                 </div>
