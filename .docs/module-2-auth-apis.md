@@ -88,3 +88,38 @@ Let's follow a hypothetical user named "Alice":
   2. To maintain thread consistency, I explicitly append the `In-Reply-To` and `References` headers if it's a reply. This tells Gmail to group the message into the correct conversation thread.
   3. I append `MIME-Version: 1.0` and `Content-Type: text/html; charset=utf-8`.
   4. I push the HTML body, join the entire array with `\r\n`, encode it into base64, sanitize it to be URL-safe (replacing `+` with `-` and `/` with `_`), and pass the `raw` string to the API.
+
+---
+
+### Section 4: Codebase File Mapping for Auth & APIs
+
+**Q9: If an interviewer asks to see exactly where and how authentication and Gmail APIs are implemented in your codebase, walk me through the specific files and what they do.**
+**Answer:**
+* **File 1: `src/auth.ts` (The Auth Core)**
+  * **What it signifies:** This is the central configuration file for NextAuth (Auth.js). 
+  * **What the code does:** It defines the Google OAuth provider, passing in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. It initializes the `PrismaAdapter` to connect NextAuth to our Postgres database. Crucially, it defines custom logic in `createUser` to map Google's default profile (name, email, image) into our custom `User` schema (splitting `firstName` and `lastName` and saving `emailAdress`). It also sets the session strategy to "jwt" and defines callbacks to attach the user ID to the session.
+* **File 2: `src/app/api/auth/[...nextauth]/route.ts` (The API Endpoint)**
+  * **What it signifies:** NextAuth is a backend service. To let the browser talk to it, we need to expose it to the web. Next.js uses the bracket syntax `[...nextauth]` to create a "Catch-All Route". This means ANY network request that starts with `/api/auth/` is routed directly to this single file.
+  * **Where is the routing configured? (The "Magic"):** If you look at `route.ts`, you won't see any explicit `if (url === '/signin')` routing logic. You only see `export const { GET, POST } = handlers`. 
+    * The `handlers` object is generated in `src/auth.ts` by calling the `NextAuth()` function. 
+    * Deep inside the `next-auth` library (in your `node_modules`), those `GET` and `POST` functions contain a massive switch statement that parses the incoming URL. 
+    * By exporting them in `route.ts`, you are handing total control of the `/api/auth/*` endpoint over to the Auth.js library so it can do the routing for you.
+  * **Concrete Examples of what happens inside Auth.js:**
+    * **Example 1 (`/api/auth/signin`):** When Alice clicks "Login", the frontend redirects her to this URL. Next.js routes the request to this file. The Auth.js `GET` handler sees the word `signin`, automatically generates the correct Google OAuth URL (with our Client ID), and redirects Alice to Google's servers.
+    * **Example 2 (`/api/auth/callback/google?code=4/0AeaYSH...`):** After Alice approves DevMail on Google, Google redirects her back to this URL. Next.js routes the request to this file. The Auth.js `GET` handler sees the word `callback`, strips the temporary `code` out of the URL, securely exchanges it with Google for the Access Token, and saves it in the database via Prisma!
+    * **Example 3 (`/api/auth/session`):** Whenever the frontend UI needs to check if Alice is still logged in, it sends a GET request to this URL. The Auth.js `GET` handler verifies her cookie and returns her session data.
+  * **The Takeaway:** Exactly! We do *not* need to manually write the API handler logic (like parsing URLs, exchanging codes, or verifying signatures) for *any* of these routes. Auth.js handles the entire complex lifecycle under the hood!
+* **File 3: `src/lib/gmail-account.ts` (The API Engine)**
+  * **What it signifies:** This is a custom wrapper class I built to encapsulate all interactions with the Gmail API. It bridges the gap between our stored OAuth tokens and Google's servers.
+  * **What the code does:** 
+    1. **Initialization:** In `getGmailClient()`, it instantiates `google.auth.OAuth2` using the `access_token` and `refresh_token` fetched from the database.
+    2. **Event Listening:** It attaches an `oauth2Client.on('tokens')` listener. If the SDK silently refreshes an expired access token, this listener catches the new token and immediately updates our Postgres `Account` table using Prisma (`db.account.update`).
+    3. **Fetching (`syncEmails`):** It executes the two-step fetch strategy (getting IDs first, then payloads) and parses the complex MIME tree (using `getEmailBody` and `getAttachments`) into a clean `EmailMessage` object.
+    4. **Sending (`sendEmail`):** It manually constructs RFC 2822 compliant, base64url-encoded strings to send emails, ensuring thread consistency by injecting `In-Reply-To` headers.
+
+**Q10: Wait, if you are using NextAuth for Google login, why do you have separate custom OAuth files like `/api/gmail-auth-url`, `/api/gmail/callback`, and `src/lib/gmail.ts`? Isn't that redundant?**
+**Answer:**
+* **The Architecture:** It is actually not redundant at all! It is a deliberate architectural pattern called **Separation of Authentication and Authorization (Progressive Consent)**.
+* **1. NextAuth (Identity):** `src/auth.ts` and `/api/auth/*` handle *Authentication* (proving who the user is). When a user first signs up, NextAuth only asks Google for basic scopes (`openid`, `profile`, `email`). This creates a frictionless signup experience without scaring the user with heavy permission requests. 
+* **2. Custom OAuth (API Access):** Once the user is logged into DevMail, they must explicitly "Connect their Inbox". This triggers `src/lib/gmail.ts` and `/api/gmail-auth-url`. This custom flow asks Google for the heavy, sensitive scopes (`gmail.readonly`, `gmail.send`). 
+* **How they connect:** In `getGmailAuthUrl()`, I grab the NextAuth `userId` from the session and pass it to Google as the `state` parameter. When Google redirects back to `/api/gmail/callback`, I extract the `state` (which is the `userId`) and the `code`, fetch the heavy Access/Refresh tokens, and securely save them to that specific user's database record. This allows a single user to potentially connect multiple Gmail accounts in the future!
