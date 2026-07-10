@@ -6,68 +6,75 @@ This document contains a comprehensive deep-dive into the authentication mechani
 
 ### Section 1: OAuth 2.0 Flow
 
-**Q1: Walk me through the OAuth 2.0 flow when a user connects their Gmail account to DevMail. What exactly is happening from the moment they click "Sign in with Google"?**
+**Q1: Walk me through the OAuth 2.0 flow when a user connects their Gmail account to DevMail.**
 **Answer:**
-1. **Authorization Request:** When the user clicks sign in, the application redirects them to Google's OAuth 2.0 server. We pass along our `Client ID`, requested `Scopes` (e.g., read/write email access), and a `Redirect URI`.
-2. **User Consent:** The user logs into Google and sees a consent screen outlining the permissions DevMail is asking for.
-3. **Authorization Code:** Once the user grants permission, Google redirects them back to our specified `Redirect URI` with a temporary, short-lived `Authorization Code` in the URL query parameters.
-4. **Token Exchange:** On our server backend, NextAuth intercepts this code and makes a secure, server-to-server POST request to Google, sending the `Authorization Code`, `Client ID`, and `Client Secret`.
-5. **Access and Refresh Tokens:** Google validates the code and secret. If valid, it responds with an `Access Token` (short-lived, usually lasts 1 hour) and a `Refresh Token` (long-lived, used to get new access tokens). We store these tokens securely in our Postgres database against the user's `AuthAccount`.
+*Think of this like a bouncer at a club checking a VIP list.*
+* **Step 1: The Request:** The user clicks "Sign in". We redirect them to Google's server with our `Client ID` and the specific permissions (scopes) we want.
+* **Step 2: User Consent:** The user logs in and approves our app.
+* **Step 3: The Code:** Google sends the user back to our app with a temporary **Authorization Code** in the URL.
+* **Step 4: The Exchange:** Our Next.js backend quietly takes that code and trades it directly with Google for the real prizes: an **Access Token** and a **Refresh Token**.
+* **Step 5: Storage:** We save these tokens in our Postgres database (in the `Account` table) to use for future API calls.
 
 **Q2: What is the difference between an Access Token and a Refresh Token, and why do we need both?**
 **Answer:**
-An **Access Token** is like a temporary hotel key card. It proves to the Gmail API that we are authorized to read or send emails on behalf of the user. However, for security reasons, it expires very quickly (e.g., after 1 hour). If it's intercepted by an attacker, the window of vulnerability is small.
-A **Refresh Token** is like the master key kept at the front desk. It is stored securely in our database and never sent with every API request. When the access token expires, our server uses the refresh token to ask Google for a *new* access token without requiring the user to sign in again.
+* **Access Token (The Hotel Room Key):** It gives us temporary access to read/write emails. For security, it expires very quickly (e.g., 1 hour). If someone steals it, the damage window is tiny.
+* **Refresh Token (The Master Keycard Reader):** It never expires on its own. We keep it hidden securely in our database. When the Access Token (hotel key) expires, we use the Refresh Token to secretly ask Google for a brand new Access Token, meaning the user doesn't have to keep logging in every hour!
 
-**Q3: How exactly do you handle silent token refreshes when the Access Token expires in the background (e.g., during a background email sync)?**
+**Q3: How do you handle silent token refreshes during a background email sync?**
 **Answer:**
-In my `GmailAccount` class, I instantiate the `google.auth.OAuth2` client and set the stored access and refresh tokens using `oauth2Client.setCredentials()`. 
-Crucially, I attach an event listener using `oauth2Client.on('tokens', async (tokens) => { ... })`. 
-When I make a request to the Gmail API using this client, the Google SDK automatically checks if the access token is expired. If it is, the SDK uses the refresh token to fetch a new access token under the hood. When it receives the new token, my `tokens` event listener is triggered. Inside that listener, I catch the new `access_token` (and potentially a new `refresh_token`), and run a Prisma `update` query to save them to the `Account` table in the database. This ensures the database always has valid tokens for the next sync.
+* **The Problem:** We run background syncs, but what if the Access Token is expired? We can't ask the user to click a button!
+* **The Solution:** In `gmail-account.ts`, I use Google's OAuth2 client which handles this automatically.
+* **The Implementation:** 
+  1. I attach an event listener: `oauth2Client.on('tokens', ...)`
+  2. If an API call fails due to expiration, the SDK silently uses the Refresh Token to fetch a new Access Token.
+  3. My event listener intercepts this new token.
+  4. I immediately fire a Prisma `update` query to save this new token in my database so my backend stays perfectly in sync with Google.
 
 ---
 
 ### Section 2: Auth.js (NextAuth) Integration
 
-**Q4: You're using NextAuth (Auth.js) combined with `@auth/prisma-adapter`. Explain how NextAuth interacts with your database.**
+**Q4: Explain how NextAuth interacts with your database using Prisma.**
 **Answer:**
-Normally, NextAuth can operate using just encrypted JWTs in cookies (stateless). However, because DevMail needs persistent access to the Gmail API for background syncing, we need to store the OAuth tokens permanently. 
-By plugging the Prisma adapter into NextAuth, we tell it to store the session state and OAuth tokens directly in Postgres. 
-When a user logs in, NextAuth automatically populates three main tables in my Prisma schema:
-1. `User`: Stores the basic profile (Name, Email, Image).
-2. `AuthAccount` / `Account`: Stores the OAuth provider details (Google), the `providerAccountId`, and crucially, the `access_token` and `refresh_token`.
-3. `Session`: Stores the session token to keep the user logged in across page reloads.
+* **The Default:** Normally, NextAuth uses stateless, encrypted cookies (JWTs) and doesn't need a database.
+* **The Pivot:** Because DevMail needs to constantly sync emails in the background, we *must* store the Google OAuth tokens permanently.
+* **The Implementation:** I used `@auth/prisma-adapter`. Now, when a user logs in, NextAuth automatically manages three tables for me:
+  1. `User`: Stores their Name and Email.
+  2. `Account`: Stores the Google OAuth details (crucially, the `access_token` and `refresh_token`).
+  3. `Session`: Stores the active browser session.
 
 **Q5: If an attacker gained access to your Postgres database, what is the risk regarding authentication, and how is it mitigated?**
 **Answer:**
-The primary risk is that the attacker would gain access to the `access_token` and `refresh_token` stored in the `Account` table, theoretically allowing them to access the users' Gmail accounts.
-To mitigate this in production, environment variables like `NEXTAUTH_SECRET` are used to encrypt session tokens. Additionally, the tokens in the database should ideally be encrypted at rest. If a breach was detected, I would immediately go to the Google Cloud Console and revoke the OAuth app's credentials, which would instantly invalidate all leaked refresh and access tokens across the entire platform.
+* **The Risk:** The attacker could steal the `access_token` and `refresh_token` and read users' private Gmails.
+* **The Mitigation:** 
+  1. In production, I would ensure database encryption at rest.
+  2. Session cookies are already encrypted using the `NEXTAUTH_SECRET`.
+  3. **The Kill Switch:** If a breach happens, I can log into Google Cloud Console and revoke my OAuth App credentials. This instantly burns *all* stolen tokens worldwide, locking the attacker out completely.
 
 ---
 
 ### Section 3: Gmail API Deep Dive
 
-**Q6: Explain your logic for fetching emails. How do you decide what to fetch, and what endpoints do you hit?**
+**Q6: Explain your logic for fetching emails. How do you decide what to fetch?**
 **Answer:**
-I use a two-step process in the `syncEmails` method:
-1. First, I call `gmail.users.messages.list({ userId: 'me', maxResults: 10, q: 'newer_than:2d' })`. This endpoint only returns a list of lightweight `message.id` strings. It does not return the email content. I filter this using the `q` parameter to only fetch recent emails (e.g., from the last 2 days) to avoid pulling the user's entire historical inbox during a standard delta sync.
-2. Next, I iterate over those message IDs and call `gmail.users.messages.get({ id: message.id, format: 'full' })` for each one. This returns the complete payload, including headers, parts, and base64 encoded bodies.
+* **The Strategy:** I use a two-step "lightweight-first" approach in `syncEmails`.
+* **Step 1 (The Metadata):** I ask Google for *just* the IDs of recent emails using `gmail.users.messages.list` with a query `q: 'newer_than:2d'`. This is incredibly fast and prevents downloading a 10-year inbox history.
+* **Step 2 (The Payload):** I iterate over those IDs and call `gmail.users.messages.get` with `format: 'full'` to get the actual heavy data (body, attachments, headers).
 
-**Q7: Emails can contain plain text, HTML, and attachments. This is known as a Multipart MIME structure. Walk me through your custom parser (`getEmailBody`) and how you extract the right content.**
+**Q7: Walk me through your custom parser (`getEmailBody`) and how you extract the right content from the MIME payload.**
 **Answer:**
-The Gmail API returns a nested tree structure for email parts depending on how the email was composed. 
-In my `getEmailBody` parser:
-1. I first check if it's a simple, single-part email where `payload.body.data` exists. If so, I decode it from base64.
-2. If it's a complex email, it will have a `payload.parts` array. 
-3. I iterate through the parts looking specifically for `mimeType === 'text/html'`. I prioritize HTML because it preserves structure (links, lists), which I later convert to Markdown using `turndown`.
-4. If no `text/html` part is found, I do a fallback loop searching for `text/plain`. 
-5. All valid data strings are decoded from base64 into a readable UTF-8 string before being saved to the database.
+* **The Context:** Gmail sends emails in a confusing "tree" structure (Multipart MIME) because an email can have plain text, HTML, and attachments all at once.
+* **The Logic Flow:**
+  1. **Simple Check:** If the email is single-part (`payload.body.data`), I just decode it from base64.
+  2. **Complex Check:** If it has `payload.parts`, I loop through them.
+  3. **The Priority:** I explicitly search for `mimeType === 'text/html'` first, because HTML holds structural data (links, bold text). If no HTML exists, I fallback to `text/plain`.
+  4. **The Cleanup:** I decode the base64 string, and pass the HTML into `turndown` to convert it into clean Markdown, which is vital for high-quality AI vector embeddings later!
 
-**Q8: How do you handle sending an email via the API? Why couldn't you just pass a JSON object with `{to: "...", body: "..."}`?**
+**Q8: How do you handle sending an email via the API?**
 **Answer:**
-The Gmail API's `messages.send` endpoint requires the entire email to be formatted as an RFC 2822 compliant, base64url-encoded string. You can't just pass simple JSON.
-In my `sendEmail` method:
-1. I manually construct the raw email string by assembling the headers line-by-line: `From: ...`, `To: ...`, `Subject: ...`. 
-2. I append important headers to maintain thread consistency, specifically `In-Reply-To` and `References`, which tell Gmail that this message belongs in a specific conversation thread.
-3. I define the MIME version and Content-Type (`text/html; charset=utf-8`).
-4. Finally, I append the body content, join all the lines with `\r\n` (carriage return + line feed), encode the entire string into base64, sanitize the base64 string to be URL-safe (replacing `+` with `-` and `/` with `_`), and pass that `raw` string to the API.
+* **The Challenge:** You can't just send the Gmail API a JSON object like `{to: "bob", body: "hi"}`. It demands a fully compliant, base64-encoded RFC 2822 string.
+* **The Process (`sendEmail`):**
+  1. I manually build the email line-by-line: `From: ...`, `To: ...`, `Subject: ...`.
+  2. **The Threading Secret:** I explicitly add `In-Reply-To` and `References` headers. This is the magic that tells Gmail to group this reply into an existing email thread.
+  3. I append the HTML body.
+  4. I join the lines, encode it to base64, make it URL-safe (replacing `+` and `/`), and fire it to the `messages.send` endpoint.
