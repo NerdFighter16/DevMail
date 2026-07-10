@@ -15,6 +15,13 @@ This document contains a comprehensive deep-dive into the authentication mechani
 * **Step 4: The Exchange:** Our Next.js backend quietly takes that code and trades it directly with Google for the real prizes: an **Access Token** and a **Refresh Token**.
 * **Step 5: Storage:** We save these tokens in our Postgres database (in the `Account` table) to use for future API calls.
 
+* **Example for a user "Alice":**
+  * `Client ID` (Our App's public ID): `482910...apps.googleusercontent.com`
+  * `Client Secret` (Our App's private password): `GOCSPX-abc123XYZ...`
+  * `Authorization Code` (The temporary ticket Alice gets): `4/0AeaYSH_...`
+  * `Access Token` (Alice's 1-hour hotel key): `ya29.a0AfB_...`
+  * `Refresh Token` (The master key reader to get Alice a new hotel key): `1//0eF_...`
+
 **Q2: What is the difference between an Access Token and a Refresh Token, and why do we need both?**
 **Answer:**
 * **Access Token (The Hotel Room Key):** It gives us temporary access to read/write emails. For security, it expires very quickly (e.g., 1 hour). If someone steals it, the damage window is tiny.
