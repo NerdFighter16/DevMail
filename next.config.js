@@ -12,6 +12,11 @@ const config = {
         ignoreBuildErrors: true,
     },
     serverExternalPackages: ['@xenova/transformers', 'onnxruntime-node'],
+    experimental: {
+        outputFileTracingIncludes: {
+            "/**/*": ["./node_modules/**/*.wasm", "./node_modules/**/*.so", "./node_modules/**/*.node"],
+        },
+    },
 };
 
 export default config;
