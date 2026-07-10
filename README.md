@@ -84,6 +84,3 @@ docker compose up --build
 ```
 *Note: Ensure your `DATABASE_URL` in the docker environment points to a reachable Postgres instance (e.g., `host.docker.internal` if testing locally).*
 
-## 📝 License
-
-This project is licensed under the MIT License.
