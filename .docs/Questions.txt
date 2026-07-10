@@ -1,0 +1,139 @@
+Sure! Here's the same content organized into a numbered list for easier interview preparation.
+
+### Architecture and Trade-offs
+
+**1. Walk me through the architecture of your project from the moment a user clicks a button to when the data hits the database.**
+
+* **Goal:** Test your ability to explain the complete request lifecycle and communicate complex systems clearly.
+* **Topics to cover:** DNS → Load Balancer → Frontend → Backend/API → Authentication → Cache → Database → Response.
+
+**2. Why did you choose Technology A over Technology B?**
+
+* **Goal:** Test your understanding of technical trade-offs instead of simply following trends.
+* **Examples:**
+
+  * Why MongoDB instead of PostgreSQL?
+  * Why Next.js instead of React?
+  * Why Express instead of NestJS?
+
+**3. If we needed to scale this application to handle 100× the current traffic tomorrow, what would break first?**
+
+* **Goal:** Evaluate whether you understand your application's bottlenecks.
+* **Examples:**
+
+  * Database read/write limitations
+  * WebSocket connection limits
+  * Memory usage
+  * CPU-intensive operations
+  * Third-party API rate limits
+
+**4. How would you redesign this system to fix that bottleneck?**
+
+* **Goal:** Assess your system design and scalability skills.
+* **Possible solutions:**
+
+  * Redis caching
+  * Database indexing or sharding
+  * Horizontal scaling
+  * Load balancers
+  * Message queues
+  * CDN
+  * Microservices
+
+---
+
+### Problem Solving and Execution
+
+**5. What was the most technically complex challenge you faced while building this project, and how did you resolve it?**
+
+* **Goal:** Measure the depth of your technical knowledge.
+* **Good examples:**
+
+  * Race conditions
+  * Authentication issues
+  * Memory leaks
+  * WebSocket synchronization
+  * Complex asynchronous workflows
+
+**6. Tell me about a bug that was extremely difficult to reproduce or track down. What was your debugging methodology?**
+
+* **Goal:** Test your analytical debugging process.
+* **Things to mention:**
+
+  * Reading logs
+  * Reproducing the issue
+  * Isolating variables
+  * Using debugger tools
+  * Writing regression tests
+
+**7. Did you have to make any compromises on code quality or features to get this project deployed?**
+
+* **Goal:** Evaluate your understanding of technical debt and shipping priorities.
+* **Examples:**
+
+  * Delaying refactoring
+  * Skipping non-critical features
+  * Writing temporary solutions with plans for future improvements
+
+---
+
+### Security, Testing, and Production Readiness
+
+**8. How did you secure user data in this application?**
+
+* **Goal:** Verify your knowledge of application security.
+* **Topics to mention:**
+
+  * Password hashing (bcrypt)
+  * JWT authentication
+  * HTTPS
+  * SQL/NoSQL injection prevention
+  * Input validation
+  * CORS
+  * Secure cookie storage
+  * Rate limiting
+
+**9. If the database goes down, how does your backend handle the failure?**
+
+* **Goal:** Assess your application's resilience.
+* **Good answers include:**
+
+  * Graceful error handling
+  * Retry mechanisms
+  * Proper logging
+  * User-friendly error messages
+  * Health checks
+  * Circuit breakers (if applicable)
+
+**10. How did you test this project to ensure it works as expected?**
+
+* **Goal:** Evaluate your testing practices.
+* **Examples:**
+
+  * Unit testing
+  * Integration testing
+  * API testing (Postman/Insomnia)
+  * End-to-end testing
+  * Edge-case testing
+  * Manual testing
+
+---
+
+### Hindsight and Product Thinking
+
+**11. If you could start this project over from scratch today, what major architectural decision would you change?**
+
+* **Goal:** See whether you've learned from experience.
+* **Tip:** Avoid answering "nothing." Discuss improvements you'd make based on what you learned.
+
+**12. Who is the end user for this project, and how did their needs influence your technical design?**
+
+* **Goal:** Determine whether you build software to solve real user problems.
+* **Things to discuss:**
+
+  * Target audience
+  * User pain points
+  * Performance requirements
+  * Accessibility
+  * UX considerations
+  * Feature prioritization
