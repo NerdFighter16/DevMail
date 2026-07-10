@@ -10,6 +10,9 @@ export default auth((req) => {
     const isPublic = publicRoutes.includes(pathname) || publicPrefixes.some(prefix => pathname.startsWith(prefix))
 
     if (!isLoggedIn && !isPublic) {
+        if (pathname.startsWith('/api')) {
+            return new Response('Unauthorized', { status: 401 })
+        }
         return Response.redirect(new URL('/', req.nextUrl))
     }
 })
