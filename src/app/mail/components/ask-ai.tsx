@@ -154,7 +154,6 @@ import { useLocalStorage } from 'usehooks-ts'
 import { cn } from '@/lib/utils'
 import { SparklesIcon } from '@heroicons/react/24/solid'
 import { toast } from 'sonner'
-import PremiumBanner from './premium-banner'
 
 const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
     const [accountId] = useLocalStorage('accountId', '')
@@ -208,7 +207,6 @@ const AskAI = ({ isCollapsed }: { isCollapsed: boolean }) => {
     if (isCollapsed) return null;
     return (
         <div className='p-4 mb-14'>
-            {/* <PremiumBanner /> */}
             <div className="h-4"></div>
             <motion.div className="flex h-[350px] flex-col justify-between pb-4 border p-4 rounded-lg bg-card shadow-inner overflow-hidden relative">
                 <div className="max-h-[50vh] overflow-y-scroll w-full flex flex-col gap-2" id='message-container'>
