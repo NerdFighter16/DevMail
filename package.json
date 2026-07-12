@@ -23,13 +23,12 @@
     "reset:orama": "tsx -e \"import { db } from './src/server/db'; db.account.updateMany({ data: { oramaIndex: null } }).then(() => console.log('Orama indexes cleared'))\""
   },
   "dependencies": {
+    "@ai-sdk/cohere": "^4.0.7",
     "@ai-sdk/openai": "^1.3.23",
     "@auth/prisma-adapter": "^2.11.2",
     "@babel/runtime": "^7.27.6",
     "@heroicons/react": "^2.2.0",
     "@opentelemetry/api": "^1.9.0",
-    "@orama/orama": "^3.1.10",
-    "@orama/plugin-data-persistence": "^3.1.10",
     "@prisma/client": "^6.11.1",
     "@radix-ui/react-avatar": "^1.1.10",
     "@radix-ui/react-dialog": "^1.1.14",
