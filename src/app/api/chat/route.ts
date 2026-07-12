@@ -1,9 +1,10 @@
 
 import { CohereClient } from 'cohere-ai';
 import { NextResponse } from "next/server";
-import { OramaManager } from "@/lib/orama";
 import { db } from "@/server/db";
 import { auth } from "@/auth";
+import { getEmbeddingsBatch } from "@/lib/embeddings";
+import { turndown } from '@/lib/turndown';
 
 const cohere = new CohereClient({
     token: process.env.COHERE_API_KEY!,
@@ -18,17 +19,45 @@ export async function POST(req: Request) {
         }
 
         const { messages, accountId } = await req.json();
-        const oramaManager = new OramaManager(accountId);
-        await oramaManager.initialize();
-
         const lastMessage = messages[messages.length - 1];
 
-        const context = await oramaManager.vectorSearch({ prompt: lastMessage.content });
-        console.log(context.hits.length + ' hits found');
-        // console.log(context.hits.map(hit => hit.document));
+        // 1. Get the vector embedding for the user's prompt
+        const queryVector = await getEmbeddingsBatch([lastMessage.content]);
+        const formattedVector = `[${queryVector[0].join(',')}]`;
+
+        // 2. Perform Hybrid Search via Raw SQL (Vector Similarity + Account Filter)
+        const resultIds = await db.$queryRaw<{ id: string }[]>`
+            SELECT "Email".id
+            FROM "Email"
+            JOIN "Thread" ON "Email"."threadId" = "Thread".id
+            WHERE "Thread"."accountId" = ${accountId}
+            ORDER BY "Email".embedding <=> ${formattedVector}::vector
+            LIMIT 5;
+        `;
+
+        console.log(resultIds.length + ' hits found via PGVector');
+
+        // Fetch full email payloads for the matched IDs
+        const emails = await db.email.findMany({
+            where: {
+                id: { in: resultIds.map(r => r.id) }
+            },
+            select: {
+                id: true,
+                subject: true,
+                bodySnippet: true,
+                body: true,
+                sentAt: true,
+                from: { select: { name: true, address: true } },
+                to: { select: { name: true, address: true } }
+            }
+        });
 
         // Prepare context for Cohere
-        const contextBlock = context.hits.map((hit) => JSON.stringify(hit.document)).join('\n');
+        const contextBlock = emails.map((email) => {
+            const parsedBody = turndown.turndown(email.body ?? email.bodySnippet ?? "");
+            return `From: ${email.from.name} <${email.from.address}>\nTo: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}\nSent At: ${email.sentAt.toLocaleString()}\nSubject: ${email.subject}\nBody: ${parsedBody}`;
+        }).join('\n\n---\n\n');
 
         // Compose the prompt for Cohere
         const prompt = `
@@ -50,7 +79,7 @@ When responding, please keep in mind:
 
         // Call Cohere's chat endpoint
         const response = await cohere.chat({
-            model: "command-r-plus-08-2024", // or another Cohere chat model
+            model: "command-r-08-2024", // Switched to the faster RAG model
             message: lastMessage.content,
             chatHistory: messages
                 .filter((m: any) => m.role === "user" || m.role === "assistant")

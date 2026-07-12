@@ -14,7 +14,16 @@ import {
 import { useQuery } from "@tanstack/react-query"
 import { apiClient } from "@/lib/api"
 import { useLocalStorage } from "usehooks-ts"
-import { Plus } from "lucide-react"
+import { Plus, Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
 
 import { toast } from "sonner"
 
@@ -31,8 +40,36 @@ export function AccountSwitcher({
     })
     console.log(accounts)
     const [accountId, setAccountId] = useLocalStorage('accountId', '')
+    const [open, setOpen] = React.useState(false)
+    const [isDeleting, setIsDeleting] = React.useState(false)
+
     //so that on opening or closing the same email remains persistent
     //the email remains persistent over time 
+
+    const handleDelete = async () => {
+        if (!accountId) return;
+        setIsDeleting(true);
+        try {
+            const res = await fetch('/api/account/deleteAccount', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ accountId })
+            });
+            if (res.ok) {
+                toast.success("Account deleted successfully");
+                setAccountId('');
+                setOpen(false);
+                // Hard reload to refresh accounts
+                window.location.reload();
+            } else {
+                toast.error("Failed to delete account");
+            }
+        } catch (error) {
+            toast.error((error as Error).message);
+        } finally {
+            setIsDeleting(false);
+        }
+    }
 
     React.useEffect(() => {
         if (accounts && accounts.length > 0) {
@@ -107,8 +144,29 @@ export function AccountSwitcher({
                         <Plus className="size-4 mr-1" />
                         Add account
                     </div>
+                    <div onClick={() => setOpen(true)} className="relative flex hover:bg-red-50 text-red-600 dark:hover:bg-red-900/50 dark:text-red-400 w-full cursor-pointer items-center rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none">
+                        <Trash2 className="size-4 mr-1" />
+                        Delete account
+                    </div>
                 </SelectContent>
             </Select>
+
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Delete account</DialogTitle>
+                        <DialogDescription>
+                            Are you sure you want to delete this account? This action cannot be undone and will permanently delete all associated emails, threads, and settings.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setOpen(false)} disabled={isDeleting}>Cancel</Button>
+                        <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+                            {isDeleting ? "Deleting..." : "Delete"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

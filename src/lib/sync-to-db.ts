@@ -2,7 +2,6 @@ import { db } from '@/server/db';
 import type { SyncUpdatedResponse, EmailMessage, EmailAddress, EmailAttachment, EmailHeader } from './types';
 import pLimit from 'p-limit';
 import { Prisma } from '@prisma/client';
-import { OramaManager } from './orama';
 import { getEmbeddingsBatch } from './embeddings';
 import { turndown } from './turndown';
 
@@ -10,14 +9,11 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
     console.log(`Syncing ${emails.length} emails to database with RAG embeddings`);
     const limit = pLimit(10); // Process up to 10 emails concurrently
 
-    const oramaClient = new OramaManager(accountId);
-    await oramaClient.initialize();
+    const emailEmbeddings = new Map<string, number[]>();
 
     try {
-        // 1. Process Embeddings First (Orama)
-        // By doing this first, if Cohere fails (e.g. rate limit), we abort the database save entirely,
-        // preventing partially synced emails from appearing on the frontend.
-        async function syncToOrama() {
+        // 1. Process Embeddings First
+        async function generateEmbeddings() {
             const batchSize = 96; // Cohere allows up to 96 texts per batch
             const batches = [];
 
@@ -36,7 +32,7 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
 
             // Process batches sequentially to respect rate limits safely
             for (const [batchIndex, batch] of batches.entries()) {
-                console.log(`[Orama] Processing batch ${batchIndex + 1}/${batches.length} (Size: ${batch.length})`);
+                console.log(`[PGVector] Processing batch ${batchIndex + 1}/${batches.length} (Size: ${batch.length})`);
                 if (batch.length === 0) continue;
 
                 const payloads = batch.map(email => {
@@ -51,56 +47,25 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
                 // Get embeddings for the entire batch in ONE API call
                 const embeddings = await getEmbeddingsBatch(payloads);
 
-                // Map embeddings back to Orama documents
-                const documents = batch.map((email, index) => {
-                    const body = turndown.turndown(email.body ?? email.bodySnippet ?? '');
-                    return {
-                        title: email.subject,
-                        body: body,
-                        rawBody: email.bodySnippet ?? '',
-                        from: `${email.from.name} <${email.from.address}>`,
-                        to: email.to.map(t => `${t.name} <${t.address}>`),
-                        sentAt: new Date(email.sentAt).toLocaleString(),
-                        embeddings: embeddings[index],
-                        threadId: email.threadId,
-                        emailId: email.id
-                    };
+                // Store them in the map
+                batch.forEach((email, index) => {
+                    emailEmbeddings.set(email.id, embeddings[index]);
                 });
 
-                // Insert valid results into Orama
-                await Promise.all(documents.map(doc =>
-                    limit(async () => {
-                        const searchResult = await oramaClient.search({
-                            term: doc.emailId,
-                            properties: ['emailId'],
-                            exact: true
-                        });
-
-                        if (searchResult.count > 0 && searchResult.hits[0]) {
-                            console.log(`[Orama] Updating document for email ${doc.emailId}`);
-                            await oramaClient.update(searchResult.hits[0].id, doc);
-                        } else {
-                            await oramaClient.insert(doc);
-                        }
-                    })
-                ));
-
-                console.log(`[Orama] Batch ${batchIndex + 1} completed`);
+                console.log(`[PGVector] Batch ${batchIndex + 1} completed`);
             }
-
-            await oramaClient.saveIndex();
-            console.log('[Orama] All embeddings synced successfully');
+            console.log('[PGVector] All embeddings generated successfully');
         }
 
         // 2. Database operations
         async function syncToDB() {
             for (const [index, email] of emails.entries()) {
-                await upsertEmail(email, index, accountId);
+                await upsertEmail(email, index, accountId, emailEmbeddings);
             }
         }
 
         // Run sequentially to guarantee atomicity and prevent partial UI states
-        await syncToOrama();
+        await generateEmbeddings();
         await syncToDB();
 
     } catch (error) {
@@ -109,7 +74,7 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
     }
 }
 
-async function upsertEmail(email: EmailMessage, index: number, accountId: string) {
+async function upsertEmail(email: EmailMessage, index: number, accountId: string, emailEmbeddings: Map<string, number[]>) {
     console.log(`Upserting email ${index + 1}`);
     try {
 
@@ -251,6 +216,16 @@ async function upsertEmail(email: EmailMessage, index: number, accountId: string
             }
         });
 
+        // 3.5 Upsert PGVector Embedding
+        const embedding = emailEmbeddings.get(email.id);
+        if (embedding) {
+            const formattedEmbedding = `[${embedding.join(',')}]`;
+            await db.$executeRawUnsafe(
+                `UPDATE "Email" SET embedding = $1::vector WHERE id = $2`,
+                formattedEmbedding,
+                email.id
+            );
+        }
 
         const threadEmails = await db.email.findMany({
             where: { threadId: thread.id },
