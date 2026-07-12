@@ -1,7 +1,7 @@
 import { create, insert, search, save, load, type AnyOrama, remove } from "@orama/orama";
 import { persist, restore } from "@orama/plugin-data-persistence";
 import { db } from "@/server/db";
-import { getEmbeddings } from "@/lib/embeddings";
+import { getEmbeddingsBatch } from "@/lib/embeddings";
 
 export class OramaManager {
     // @ts-ignore
@@ -44,7 +44,7 @@ export class OramaManager {
                     from: 'string',
                     to: 'string[]',
                     sentAt: 'string',
-                    embeddings: 'vector[384]',
+                    embeddings: 'vector[1024]',
                     threadId: 'string'
                 },
             });
@@ -54,7 +54,8 @@ export class OramaManager {
 
 
     async vectorSearch({ prompt, numResults = 10 }: { prompt: string, numResults?: number }) {
-        const embeddings = await getEmbeddings(prompt)
+        const embeddingsResponse = await getEmbeddingsBatch([prompt]);
+        const embeddings = embeddingsResponse[0];
         // console.log(embeddings.length)
 
         const results = await search(this.orama, {
