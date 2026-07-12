@@ -27,6 +27,37 @@ Let's follow a hypothetical user named "Alice":
 * **The Flow:** When I make an API call to fetch or send emails, the Google SDK automatically detects if the current Access Token is expired. If it is, the SDK handles the refresh internally using the Refresh Token. When the SDK receives the new tokens, my `tokens` event listener fires.
 * **Database Update:** Inside the listener, I capture the new `access_token` and run a `db.account.update` Prisma query to overwrite the old token in the database. This ensures the database always has valid credentials for the next sync job.
 
+**Q4: JWT vs. Database Sessions: Which one are you using in DevMail and why?**
+**Answer:**
+Even though I am connected to a database using the `PrismaAdapter`, I explicitly configured NextAuth to use the **JWT (JSON Web Token)** strategy (`session: { strategy: "jwt" }` in `src/auth.ts`).
+* **Why JWT over Database Sessions?** 
+  * **Performance & Scalability:** With database sessions, every single API request and page load requires a network round-trip to Postgres to check if the session string is valid. This adds latency and unnecessary database load. By using JWTs, the user's session data (like their `id`) is cryptographically signed and stored entirely inside the browser's HTTP-only cookie.
+  * **Stateless Verification:** The Next.js server can instantly verify the JWT's signature mathematically without ever talking to the database. This makes protected API routes (like `/api/chat`) incredibly fast.
+  * **The Trade-off:** The downside of JWTs is that you cannot instantly revoke a session (e.g., kicking a user out globally) without complex blocklists, whereas you can instantly delete a row in a database session table. However, for a high-performance email client where speed is paramount, JWT statelessness was the right architectural choice.
+
+**Q5: How exactly is Authorization happening in your codebase? How do you secure API routes?**
+**Answer:**
+* **Authentication vs. Authorization:** Authentication is proving *who* you are (logging in via Google). Authorization is proving *what* you have access to.
+* **The Implementation:** In Next.js App Router, I handle authorization directly inside Server Actions and Route Handlers (like `/api/chat/route.ts`). 
+* **The Code Flow:**
+  ```typescript
+  import { auth } from "@/auth";
+
+  export async function POST(req: Request) {
+      // 1. Verify the JWT Session Cookie
+      const session = await auth();
+      if (!session || !session.user) {
+          return new Response("Unauthorized", { status: 401 });
+      }
+
+      // 2. Tenant Isolation (Authorization)
+      const { accountId } = await req.json();
+      // I don't just trust the JWT. I explicitly construct my Postgres/pgvector
+      // queries (e.g. `WHERE "accountId" = ${accountId}`) to guarantee the authenticated 
+      // user can never accidentally query another tenant's vector embeddings.
+  }
+  ```
+  Whenever a request hits my server, I call the `auth()` function. Under the hood, NextAuth reads the secure, HTTP-only cookie from the browser, mathematically verifies the JWT signature using the server's `AUTH_SECRET`, and extracts the `session.user.id`. If the signature is invalid or missing, the API rejects the request instantly with a `401 Unauthorized`.
 ---
 
 ### Section 2: Auth.js (NextAuth) Integration
