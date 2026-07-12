@@ -38,51 +38,16 @@ export default function KBar({ children }: { children: React.ReactNode }) {
             },
         },
         {
-            id: "draftsAction",
-            name: "Drafts",
-            shortcut: ['g', 'd'],
-            keywords: "drafts",
-            priority: Priority.HIGH,
-            subtitle: "View your drafts",
-            section: "Navigation",
-            perform: () => {
-                setTab('drafts')
-            },
-        },
-        {
             id: "sentAction",
             name: "Sent",
             shortcut: ['g', "s"],
             keywords: "sent",
             section: "Navigation",
-            subtitle: "View the sent",
+            subtitle: "View the sent emails",
             perform: () => {
                 setTab('sent')
             },
         },
-        {
-            id: "pendingAction",
-            name: "See done",
-            shortcut: ['g', "d", 'n'],
-            keywords: "done",
-            section: "Navigation",
-            subtitle: "View the done emails",
-            perform: () => {
-                setDone(true)
-            },
-        },
-        {
-            id: "doneAction",
-            name: "See Pending",
-            shortcut: ['g', "u"],
-            keywords: 'pending, undone, not done',
-            section: "Navigation",
-            subtitle: "View the pending emails",
-            perform: () => {
-                setDone(false)
-            },
-        },
-
     ];
 
     // const actions: Action[] = [
