@@ -53,8 +53,6 @@ RUN adduser --system --uid 1001 nextjs
 # Copy all files from builder (node_modules, .next, public, etc.)
 COPY --from=builder --chown=nextjs:nodejs /app ./
 
-# Help Node.js dlopen() find the native .so files for onnxruntime
-ENV LD_LIBRARY_PATH="/app/node_modules/@xenova/transformers/node_modules/onnxruntime-node/bin/napi-v3/linux/x64:/app/node_modules/onnxruntime-node/bin/napi-v6/linux/x64:${LD_LIBRARY_PATH:-}"
 
 USER nextjs
 EXPOSE 3000
