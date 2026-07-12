@@ -1,6 +1,6 @@
 import { auth } from "@/auth"
 
-const publicRoutes = ['/', '/api/initial-sync', '/api/stripe/webhook']
+const publicRoutes = ['/', '/api/initial-sync']
 const publicPrefixes = ['/api/auth', '/api/gmail']
 
 export default auth((req) => {

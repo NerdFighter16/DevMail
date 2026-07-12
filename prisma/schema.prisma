@@ -26,7 +26,6 @@ model User {
     accounts           Account[]
     authAccounts       AuthAccount[]
     sessions           Session[]
-    StripeSubscription StripeSubscription?
 }
 
 model AuthAccount {
@@ -82,20 +81,6 @@ model Account {
     EmailAddress EmailAddress[]
 
     @@unique([userId, emailAdress])
-}
-
-model StripeSubscription {
-    id        String   @id @default(cuid())
-    createdAt DateTime @default(now())
-    userId    String   @unique
-    user      User     @relation(fields: [userId], references: [id])
-
-    customerId     String
-    subscriptionId String @unique
-    priceId        String
-
-    currentPeriodEnd DateTime
-    updatedAt        DateTime @updatedAt
 }
 
 model Thread {
