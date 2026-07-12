@@ -53,3 +53,36 @@ This document contains a comprehensive deep-dive into the database architecture,
   * I initialized a limit: `const limit = pLimit(10);`
   * When writing to Orama (the vector search index), I wrapped the insert logic in the limit function: `limit(async () => { await oramaClient.insert(doc) })`.
   * For database operations, I opted for sequential processing: `for (const [index, email] of emails.entries()) { await upsertEmail(...) }`. This guarantees that the nested relational upserts for `EmailAddress`, `Thread`, and `Email` don't create race conditions or lock the database tables, ensuring rock-solid stability even on constrained deployment environments.
+
+---
+
+### Section 5: Prisma Developer Experience & Operations
+
+**Q5: Why did you choose Prisma as your ORM instead of something like TypeORM, Drizzle, or writing raw SQL?**
+**Answer:**
+* **Developer Experience (DX):** Prisma uses a highly readable, declarative schema file (`schema.prisma`). It acts as a single source of truth for the entire database structure, making it much easier to reason about than managing raw SQL creation scripts.
+  * *Example:* Instead of writing a complex `CREATE TABLE "Account" (...)` SQL script, I simply declare:
+    ```prisma
+    model Account {
+      id           String   @id @default(cuid())
+      emailAddress String   @unique
+      threads      Thread[]
+    }
+    ```
+* **End-to-End Type Safety:** Unlike traditional ORMs where you have to manually define TypeScript interfaces to match your database, Prisma automatically generates the exact types directly from the schema. 
+  * *Example:* If I write `const account = await db.account.findUnique(...)`, TypeScript instantly knows that `account.emailAddress` is a string. If I rename that column in the database, my frontend code immediately throws a compile error, preventing production bugs.
+* **Rapid Iteration (No complex JOINs):** Prisma's query syntax is incredibly concise compared to raw SQL, especially for relational data.
+  * *Example:* To fetch an account and all of its related threads, I just write:
+    ```typescript
+    const data = await db.account.findUnique({
+      where: { id: accountId },
+      include: { threads: true }
+    });
+    ```
+    Doing this in raw SQL would require writing complex `LEFT JOIN` statements and manually aggregating the results into an array.
+
+**Q6: What are the core Prisma CLI commands you use during development and deployment (DevOps), and what exactly does each do?**
+**Answer:**
+* `npx prisma generate`: This command reads the `schema.prisma` file and generates the `PrismaClient` and all the TypeScript types inside the `node_modules` folder. I run this locally when the schema changes, and it **must** be included as a build step during deployment (e.g., on Render) so the production server has the correct client.
+* `npx prisma db push`: This takes the current `schema.prisma` state and forcibly synchronizes the structure to the connected database, creating or altering tables instantly without tracking history. I use this exclusively during local development for rapid prototyping.
+* `npx prisma migrate dev`: For production-grade deployment, I use migrations. This command compares the schema to the database, generates a sequential `.sql` migration file (e.g., `20241012_add_email_table.sql`), and safely applies it. This ensures I have a tracked, reproducible history of database changes.
