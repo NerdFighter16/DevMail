@@ -1,26 +1,25 @@
-import { pipeline } from '@xenova/transformers';
+import { CohereClient } from 'cohere-ai';
 
-// Global embedding pipeline instance
-let embeddingPipeline: any = null;
+const cohere = new CohereClient({
+    token: process.env.COHERE_API_KEY as string,
+});
 
-export async function getEmbeddings(text: string): Promise<number[]> {
+export async function getEmbeddingsBatch(texts: string[]) {
     try {
-        // Lazy initialization of the pipeline
-        if (!embeddingPipeline) {
-            embeddingPipeline = await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2');
-        }
+        // Clean up texts by removing newline characters
+        const cleanTexts = texts.map(text => text.replace(/\n/g, " "));
         
-        // Generate embeddings
-        const output = await embeddingPipeline(text.replace(/\n/g, " "), {
-            pooling: 'mean',
-            normalize: true,
+        const response = await cohere.embed({
+            texts: cleanTexts,
+            model: 'embed-english-v3.0',
+            inputType: 'search_document',
         });
         
-        // Convert to array and return
-        return Array.from(output.data);
+        // In v7, response.embeddings is a 2D array of floats
+        return response.embeddings as number[][];
         
     } catch (error) {
-        console.error("Error generating embeddings:", error);
-        throw error;
+        console.error("Error generating embeddings batch via Cohere:", error);
+        throw error; // Re-throw to be caught by sync logic
     }
 }

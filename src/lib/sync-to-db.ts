@@ -3,7 +3,7 @@ import type { SyncUpdatedResponse, EmailMessage, EmailAddress, EmailAttachment, 
 import pLimit from 'p-limit';
 import { Prisma } from '@prisma/client';
 import { OramaManager } from './orama';
-import { getEmbeddings } from './embeddings';
+import { getEmbeddingsBatch } from './embeddings';
 import { turndown } from './turndown';
 
 async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
@@ -14,9 +14,11 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
     await oramaClient.initialize();
 
     try {
-        // Process embeddings in parallel with database operations
+        // 1. Process Embeddings First (Orama)
+        // By doing this first, if Cohere fails (e.g. rate limit), we abort the database save entirely,
+        // preventing partially synced emails from appearing on the frontend.
         async function syncToOrama() {
-            const batchSize = 1; // Process 1 by 1 to prevent OOM on Render Free Tier
+            const batchSize = 96; // Cohere allows up to 96 texts per batch
             const batches = [];
 
             // Query existing emails to skip unnecessary AI embedding generation
@@ -26,57 +28,48 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
             });
             const existingEmailIds = new Set(existingEmails.map(e => e.id));
 
-            // Create batches
-            for (let i = 0; i < emails.length; i += batchSize) {
-                batches.push(emails.slice(i, i + batchSize));
+            // Create batches of only the new, un-synced emails
+            const newEmails = emails.filter(email => !existingEmailIds.has(email.id));
+            for (let i = 0; i < newEmails.length; i += batchSize) {
+                batches.push(newEmails.slice(i, i + batchSize));
             }
 
-            // Process batches concurrently
-            await Promise.all(batches.map(async (batch, batchIndex) => {
-                console.log(`[Orama] Processing batch ${batchIndex + 1}/${batches.length}`);
+            // Process batches sequentially to respect rate limits safely
+            for (const [batchIndex, batch] of batches.entries()) {
+                console.log(`[Orama] Processing batch ${batchIndex + 1}/${batches.length} (Size: ${batch.length})`);
+                if (batch.length === 0) continue;
 
-                const embeddingPromises = batch.map(async (email, index) => {
-                    try {
-                        if (existingEmailIds.has(email.id)) {
-                            console.log(`[Orama] Skipping already processed email ${email.id}`);
-                            return null;
-                        }
-
-                        const body = turndown.turndown(email.body ?? email.bodySnippet ?? '');
-                        const payload = `From: ${email.from.name} <${email.from.address}>
-                                        To: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}
-                                        Subject: ${email.subject}
-                                        Body: ${body}
-                                        SentAt: ${new Date(email.sentAt).toLocaleString()}`;
-
-                        // Generate embedding (High RAM usage)
-                        const bodyEmbedding = await getEmbeddings(payload);
-
-                        return {
-                            title: email.subject,
-                            body: body,
-                            rawBody: email.bodySnippet ?? '',
-                            from: `${email.from.name} <${email.from.address}>`,
-                            to: email.to.map(t => `${t.name} <${t.address}>`),
-                            sentAt: new Date(email.sentAt).toLocaleString(),
-                            embeddings: bodyEmbedding,
-                            threadId: email.threadId,
-                            emailId: email.id
-                        };
-                    } catch (err) {
-                        console.error(`[Orama] Failed to process email ${email.id}:`, err);
-                        return null; // Skip failed embeddings but continue
-                    }
+                const payloads = batch.map(email => {
+                    const body = turndown.turndown(email.body ?? email.bodySnippet ?? '');
+                    return `From: ${email.from.name} <${email.from.address}>
+                            To: ${email.to.map(t => `${t.name} <${t.address}>`).join(', ')}
+                            Subject: ${email.subject}
+                            Body: ${body}
+                            SentAt: ${new Date(email.sentAt).toLocaleString()}`;
                 });
 
-                const results = await Promise.all(embeddingPromises);
-                const validResults = results.filter(Boolean);
+                // Get embeddings for the entire batch in ONE API call
+                const embeddings = await getEmbeddingsBatch(payloads);
 
-                // Insert valid results
-                await Promise.all(validResults.map(doc =>
+                // Map embeddings back to Orama documents
+                const documents = batch.map((email, index) => {
+                    const body = turndown.turndown(email.body ?? email.bodySnippet ?? '');
+                    return {
+                        title: email.subject,
+                        body: body,
+                        rawBody: email.bodySnippet ?? '',
+                        from: `${email.from.name} <${email.from.address}>`,
+                        to: email.to.map(t => `${t.name} <${t.address}>`),
+                        sentAt: new Date(email.sentAt).toLocaleString(),
+                        embeddings: embeddings[index],
+                        threadId: email.threadId,
+                        emailId: email.id
+                    };
+                });
+
+                // Insert valid results into Orama
+                await Promise.all(documents.map(doc =>
                     limit(async () => {
-                        if (!doc) return;
-                        // Check if the document already exists
                         const searchResult = await oramaClient.search({
                             term: doc.emailId,
                             properties: ['emailId'],
@@ -84,38 +77,35 @@ async function syncEmailsToDatabase(emails: EmailMessage[], accountId: string) {
                         });
 
                         if (searchResult.count > 0 && searchResult.hits[0]) {
-                            // Update existing document
                             console.log(`[Orama] Updating document for email ${doc.emailId}`);
                             await oramaClient.update(searchResult.hits[0].id, doc);
                         } else {
-                            // Insert new document
                             await oramaClient.insert(doc);
                         }
                     })
                 ));
 
-                console.log(`[Orama] Batch ${batchIndex + 1} completed: ${validResults.length} emails processed`);
-            }));
+                console.log(`[Orama] Batch ${batchIndex + 1} completed`);
+            }
 
             await oramaClient.saveIndex();
             console.log('[Orama] All embeddings synced successfully');
         }
 
-        // Database operations (keep existing logic)
+        // 2. Database operations
         async function syncToDB() {
             for (const [index, email] of emails.entries()) {
                 await upsertEmail(email, index, accountId);
             }
         }
 
-        // Run both operations in parallel
-        await Promise.all([
-            syncToOrama(),
-            syncToDB()
-        ]);
+        // Run sequentially to guarantee atomicity and prevent partial UI states
+        await syncToOrama();
+        await syncToDB();
 
     } catch (error) {
         console.error('Error during sync:', error);
+        throw error; // Crucial: Re-throw so pruneOldEmails is skipped on failure!
     }
 }
 
