@@ -38,9 +38,11 @@ This module covers the core architectural decisions made for the frontend and ba
 **Q3: Can you explain the difference between Server Components and Client Components in your architecture? When do you use each?**
 **Answer:**
 * **Server Components (Default):** I use these for fetching data, querying the database, and rendering static UI. Because they run strictly on the server, they ship *zero* JavaScript to the browser, reducing the bundle size. 
-  * *Example:* The main inbox layout that securely fetches the user's `accountId` directly via Prisma before the page even loads.
-* **Client Components (`"use client"`):** I use these strictly when a component requires user interactivity (like `onClick`), React hooks (like `useState` or `useEffect`), or browser APIs.
-  * *Example:* The `ask-ai.tsx` chat box where the user types a prompt, clicks send, and sees real-time typing animations.
+  * *Example 1 (Server Actions):* `src/app/page.tsx`. This is an `async` Server Component that renders the landing page. It includes an inline `<form action={async () => { "use server"; await signIn("google") }}>`. This allows the user to securely trigger the NextAuth backend login flow without exposing a single client-side API endpoint.
+  * *Example 2 (Data Fetching):* The main inbox layout that securely fetches the user's `accountId` directly via Prisma on the server before the page even finishes loading to the browser.
+* **Client Components (`"use client"`):** I use these strictly when a component requires user interactivity (like `onClick`), React hooks (like `useState` or `useEffect`), or browser APIs (like `window.addEventListener`).
+  * *Example 1 (AI Streaming):* `ask-ai.tsx`. This component must be a Client Component because it uses the `useChat` hook from the Vercel AI SDK to manage client-side state, rendering the chat interface dynamically as tokens arrive from the Cohere model.
+  * *Example 2 (Browser Event Listeners):* `src/components/kbar/index.tsx`. This component uses `useLocalStorage` and `useEffect` to register global keyboard event listeners directly in the browser's DOM, allowing the user to press `Cmd+K` to open the command palette.
 
 **Q4: How do you create RESTful endpoints in the App Router?**
 **Answer:**
@@ -59,8 +61,19 @@ This module covers the core architectural decisions made for the frontend and ba
 
 **Q6: How does React Query (`@tanstack/react-query`) handle data fetching and caching in your app?**
 **Answer:**
-* **Intelligent Caching:** When a user clicks on an email thread, React Query fetches it and caches the result. If they navigate away and click that same thread again, React Query instantly serves the cached data (zero loading screen) while silently refetching in the background to ensure it's up to date.
-* **Boilerplate Reduction:** Instead of manually writing complex `useState` and `useEffect` blocks to manage loading spinners, data arrays, and error catching, React Query provides `isLoading`, `isError`, and `data` properties out of the box, saving me hundreds of lines of code.
+React Query acts as a powerful async state manager that completely replaces the legacy pattern of using `useEffect` and `fetch`. It handles caching, deduplication, and background synchronization automatically.
+
+* **Stale-While-Revalidate (Intelligent Caching):** React Query tracks data using unique keys (e.g., `queryKey: ['threads', accountId]`). When a user opens their inbox, it fetches the email threads and caches them in memory. If they navigate to a different view and then click back to the inbox, React Query instantly serves the cached data (resulting in a zero-second loading screen). Simultaneously, it triggers a silent background refetch (Stale-While-Revalidate) to check for new emails, updating the UI smoothly without flashing a jarring loading spinner.
+* **Massive Boilerplate Reduction:** 
+  * *The Old Way (Without React Query):* I would have to manually create `const [data, setData]`, `const [isLoading, setIsLoading]`, and `const [error, setError]`, wrap a `fetch` call inside a `useEffect`, and manually write logic to handle race conditions and component unmounts.
+  * *The React Query Way:* I simply write one hook:
+    ```typescript
+    const { data: threads, isLoading, isError } = useQuery({
+        queryKey: ['threads', accountId],
+        queryFn: fetchThreads
+    });
+    ```
+    This single hook automatically manages the loading spinner state, catches errors, retries the request if it fails, and automatically deduplicates network requests if multiple components ask for the `threads` data at the exact same time.
 
 ---
 
