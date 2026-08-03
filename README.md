@@ -35,7 +35,7 @@ A modern, AI-powered email client built with Next.js App Router, Prisma, and Pos
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/DEVDUTTSAHOO30/DevMail.git
+   git clone https://github.com/NerdFighter16/DevMail.git
    cd DevMail
    ```
 
